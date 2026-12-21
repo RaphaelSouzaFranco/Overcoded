@@ -31,6 +31,8 @@ export function startSprintMatch() {
   Game.maxCombo = 1;
   Game.deliveredCount = 0;
   Game.missedCount = 0;
+  Game.penaltyScore = 0;
+  Game.rushTriggered = false;
   Game.nextOrderId = 1;
   Game.orderSpawnTimer = 0.8;
   Game.orders = [];

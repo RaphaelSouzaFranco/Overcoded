@@ -64,27 +64,28 @@ O escritório é representado por um grid lógico de **18 × 11 tiles** (`32 × 
 | **Faturas Auto** | 1 | `📄 Arquivo` + `📁 Pasta` | `2,4s` | `60s` | `125` |
 | **Portal RPA** | 2 | `🖱️ Mouse` + `⌨️ Teclado` + `📄 Arquivo` | `2,8s` | `68s` | `175` |
 | **Agente de IA** | 2 | `🤖 IA` + `📁 Pasta` + `⌨️ Teclado` | `3,0s` | `72s` | `195` |
-| **Hiperautomação IA** | 3 | `🖱️ Mouse` + `⌨️ Teclado` + `📁 Pasta` + `🤖 IA` | `3,4s` | `82s` | `270` |
+| **Hiperautomação IA** | 3 | `🖱️ Mouse` + `⌨️ Teclado` + `📁 Pasta` + `🤖 IA` | `3,4s` | `82s` | `340` |
 
-> Nos primeiros `25%` da Sprint, o gerador de pedidos dá preferência a receitas **Tier 1** para facilitar o aquecimento do time.
+> Na Sprint 1 (Onboarding), os primeiros `25%` da partida sorteiam apenas receitas **Tier 1** para aquecimento. Nas Sprints 2 e 3, o sorteio usa pesos por tier (`tierWeights`), priorizando receitas mais complexas na Sprint 3.
 
 ### Sprints, Metas e Troféus
 
-Cada Sprint desbloqueia até **3 Troféus Smarthis "Melhores do Ano 2026"** conforme a pontuação final atingida:
+Cada Sprint desbloqueia até **3 Troféus Smarthis "Melhores do Ano 2026"**. As metas abaixo são os valores **base (1 dev)** e escalam automaticamente pelo tamanho do squad (`1 + (devs - 1) * 0.28`, arredondado de 10 em 10):
 
-| Sprint | Duração | Tier Máx. | Intervalo Base de Pedidos | Máx. Pedidos Simultâneos | Meta 1 | Meta 2 | Meta 3 |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Sprint 1 — Onboarding** | `3:00` (180s) | 2 | `13,5s` | 5 | `300` | `600` | `950` |
-| **Sprint 2 — Contratação** | `3:30` (210s) | 3 | `11,0s` | 6 | `480` | `900` | `1400` |
-| **Sprint 3 — Deploy Sexta-Feira** | `4:00` (240s) | 3 | `8,5s` | 7 | `750` | `1400` | `2200` |
+| Sprint | Duração | Tier Máx. | Paciência | Penalidade Timeout | Evento Especial | Spawn Base | Máx. Pedidos | Metas Base (1 dev) |
+| :--- | :---: | :---: | :---: | :---: | :--- | :---: | :---: | :---: |
+| **Sprint 1 — Onboarding** | `3:00` (180s) | 2 | `100%` | `0 pts` | Aquecimento Tier 1 (25% iniciais) | `13,5s` | 5 | `300` / `600` / `950` |
+| **Sprint 2 — Contratação** | `3:30` (210s) | 3 | `90%` | `-35 pts` | Libera Tier 3 + pesos balanceados | `11,0s` | 6 | `480` / `900` / `1400` |
+| **Sprint 3 — Deploy Sexta-Feira** | `4:00` (240s) | 3 | `78%` | `-60 pts` | Maior peso Tier 2–3 + **Pico de Deploy** nos últimos `60s` (`-25%` intervalo) | `8,5s` | 7 | `750` / `1400` / `2200` |
 
-- O intervalo entre novos pedidos escala dinamicamente com o número de jogadores na sala (`baseSpawnInterval / (1 + (players - 1) * 0.14)`, com piso mínimo de `3,6s`), mantendo o ritmo equilibrado de 1 a 10 devs.
+- O intervalo entre novos pedidos escala dinamicamente com o número de jogadores na sala (`baseSpawnInterval / (1 + (players - 1) * 0.14)`, acelerado em `0,75x` durante o Pico de Deploy, com piso mínimo de `3,0s`).
 
 ### Pontuação, Combo e Feedback do Chefe
 
 - **Fórmula da entrega:** `total = pontosBase + bônusVelocidade + bônusCombo`
-  - **Bônus de velocidade:** até `+75 pts` proporcional ao tempo restante do pedido (`Math.round((timeLeft / maxTime) * 75)`).
-  - **Combo:** começa em `x1`, sobe `+1` por entrega consecutiva (até `x5`), adicionando `(combo - 1) * 20 pts` extras. Um pedido expirado reseta o combo para `x1`.
+  - **Multiplicador por Tier:** `tierMult = 1 + (tier - 1) * 0.35` (`1,0x` no Tier 1, `1,35x` no Tier 2, `1,70x` no Tier 3).
+  - **Bônus de velocidade:** até `+75 * tierMult` pts proporcional ao tempo restante do pedido.
+  - **Combo:** começa em `x1`, sobe `+1` por entrega consecutiva (até `x5`), adicionando `(combo - 1) * 20 * tierMult` pts extras. Um pedido expirado reseta o combo para `x1` e aplica a penalidade de pontos da Sprint (se houver).
 - **Reações do Chefe:** avalia cada entrega no balão estilo HQ conforme o tempo restante (`>= 62%` excelente, `>= 28%` bom, `< 28%` no limite) e reage de forma leve caso um pedido expire.
 - **Placar final & MVPs:** exibe entregas concluídas, bônus acumulados, pedidos expirados, animação sequencial dos troféus desbloqueados e o Top 5 devs ranqueados por `deliveries * 2 + codedCount`.
 

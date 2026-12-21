@@ -77,8 +77,9 @@ export function handlePlayerInteract(p) {
         const order = Game.orders.splice(matchIdx, 1)[0];
         const rec = getRecipeById(rId);
         const ratio = order.timeLeft / order.maxTime;
-        const speedBonus = Math.round(ratio * 75);
-        const comboBonus = (Game.combo - 1) * 20;
+        const tierMult = 1 + (rec.tier - 1) * 0.35;
+        const speedBonus = Math.round(ratio * 75 * tierMult);
+        const comboBonus = Math.round((Game.combo - 1) * 20 * tierMult);
         const totalGain = rec.points + speedBonus + comboBonus;
 
         Game.score += totalGain;

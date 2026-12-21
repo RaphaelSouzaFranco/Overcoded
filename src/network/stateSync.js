@@ -15,6 +15,8 @@ export function buildNetworkSnapshot() {
     maxCombo: Game.maxCombo,
     deliveredCount: Game.deliveredCount,
     missedCount: Game.missedCount,
+    penaltyScore: Game.penaltyScore,
+    rushTriggered: Game.rushTriggered,
     orders: Game.orders,
     tileItems: Game.tileItems,
     boss: Game.boss,
@@ -51,6 +53,8 @@ export function applyNetworkState(s) {
   Game.maxCombo = s.maxCombo;
   Game.deliveredCount = s.deliveredCount;
   Game.missedCount = s.missedCount;
+  Game.penaltyScore = s.penaltyScore || 0;
+  Game.rushTriggered = Boolean(s.rushTriggered);
   Game.orders = s.orders;
   Game.tileItems = s.tileItems;
   Game.boss = s.boss;

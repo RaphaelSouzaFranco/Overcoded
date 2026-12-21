@@ -69,7 +69,7 @@ export const RECIPES = [
     name: 'Hiperautomação IA',
     short: 'Hiper IA',
     color: '#f43f5e',
-    points: 270,
+    points: 340,
     patience: 82,
     compileTime: 3.4,
     tier: 3,
@@ -77,7 +77,7 @@ export const RECIPES = [
   }
 ];
 
-// Sprints (Níveis) com metas dos 3 Troféus Smarthis
+// Sprints (Níveis) com metas base (para 1 dev) dos 3 Troféus Smarthis
 export const LEVELS = [
   {
     name: 'Sprint 1 — Onboarding',
@@ -85,7 +85,11 @@ export const LEVELS = [
     goals: [300, 600, 950],
     maxTier: 2,
     baseSpawnInterval: 13.5,
-    maxOrders: 5
+    maxOrders: 5,
+    patienceMultiplier: 1.0,
+    timeoutPenalty: 0,
+    tierWeights: { 1: 1.0, 2: 1.0, 3: 0 },
+    finalRushAt: 0
   },
   {
     name: 'Sprint 2 — Contratação',
@@ -93,7 +97,11 @@ export const LEVELS = [
     goals: [480, 900, 1400],
     maxTier: 3,
     baseSpawnInterval: 11.0,
-    maxOrders: 6
+    maxOrders: 6,
+    patienceMultiplier: 0.9,
+    timeoutPenalty: 35,
+    tierWeights: { 1: 1.0, 2: 1.2, 3: 1.1 },
+    finalRushAt: 0
   },
   {
     name: 'Sprint 3 — Deploy Sexta-Feira',
@@ -101,6 +109,18 @@ export const LEVELS = [
     goals: [750, 1400, 2200],
     maxTier: 3,
     baseSpawnInterval: 8.5,
-    maxOrders: 7
+    maxOrders: 7,
+    patienceMultiplier: 0.78,
+    timeoutPenalty: 60,
+    tierWeights: { 1: 0.65, 2: 1.35, 3: 1.65 },
+    finalRushAt: 60
   }
 ];
+
+// Escala as metas da Sprint proporcionalmente ao tamanho do squad (1..10 devs)
+export function getScaledGoals(levelIdx, playerCount = 1) {
+  const lvl = LEVELS[levelIdx] || LEVELS[0];
+  const count = Math.max(1, playerCount || 1);
+  const mult = 1 + (count - 1) * 0.28;
+  return lvl.goals.map(g => Math.round((g * mult) / 10) * 10);
+}

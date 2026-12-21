@@ -9,6 +9,8 @@ export const Game = {
   maxCombo: 1,
   deliveredCount: 0,
   missedCount: 0,
+  penaltyScore: 0,
+  rushTriggered: false,
   nextOrderId: 1,
   orderSpawnTimer: 1.5,
   orders: [],          // { id, recipeId, timeLeft, maxTime, clientColor, clientHair, slot }

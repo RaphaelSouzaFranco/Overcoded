@@ -1,5 +1,5 @@
 import { MAX_PLAYERS, DEV_STYLES } from '../config/constants.js';
-import { INGREDIENTS, RECIPES, LEVELS } from '../config/recipes.js';
+import { INGREDIENTS, RECIPES, getScaledGoals } from '../config/recipes.js';
 import { App } from '../state/appState.js';
 import { buildRoster } from '../game/roster.js';
 
@@ -29,6 +29,7 @@ export function renderRosterGrid() {
     }
   }
   grid.innerHTML = html;
+  updateLevelButtons();
 }
 
 export function refreshLobbyRoster() {
@@ -44,7 +45,7 @@ export function updateLevelButtons() {
     btn.classList.toggle('btn-emerald', idx === App.selectedLevel);
     btn.classList.toggle('btn-slate', idx !== App.selectedLevel);
   });
-  const g = LEVELS[App.selectedLevel].goals;
+  const g = getScaledGoals(App.selectedLevel, App.roster.length || 1);
   document.getElementById('selectedSprintMeta').textContent = `Metas: ${g[0]} / ${g[1]} / ${g[2]} pts`;
 }
 

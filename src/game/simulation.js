@@ -70,15 +70,28 @@ export function stepSimulation(dt) {
     return;
   }
 
-  // 2) Spawn de novos pedidos (escala suavemente com nº de devs!)
+  // 1b) Evento de Pico de Deploy no último minuto (Sprint 3)
+  if (lvl.finalRushAt > 0 && !Game.rushTriggered && Game.timeLeft <= lvl.finalRushAt) {
+    Game.rushTriggered = true;
+    Game.boss.speech = 'SEXTA 17H! PICO DE DEPLOY! ⚡';
+    Game.boss.speechTimer = 5.0;
+    Game.boss.speechQuality = 'expired';
+    Game.boss.mood = 'chill';
+    Game.boss.moodTimer = 4.0;
+    queueSfx('countdown');
+    addFloatingText(9 * TILE, 3 * TILE, '🚨 PICO DE DEPLOY!', '#fb7185');
+  }
+
+  // 2) Spawn de novos pedidos (escala suavemente com nº de devs e acelera no pico!)
   const playerScale = 1 / (1 + (Game.players.length - 1) * 0.14);
+  const rushMult = Game.rushTriggered ? 0.75 : 1;
   Game.orderSpawnTimer -= dt;
   if (Game.orderSpawnTimer <= 0) {
     spawnOrder();
-    Game.orderSpawnTimer = Math.max(3.6, lvl.baseSpawnInterval * playerScale);
+    Game.orderSpawnTimer = Math.max(3.0, lvl.baseSpawnInterval * playerScale * rushMult);
   }
 
-  // 3) Paciência dos pedidos ativos
+  // 3) Paciência dos pedidos ativos e penalidade por timeout conforme a Sprint
   let ordersChanged = false;
   for (let i = Game.orders.length - 1; i >= 0; i--) {
     const o = Game.orders[i];
@@ -87,9 +100,20 @@ export function stepSimulation(dt) {
       Game.orders.splice(i, 1);
       Game.missedCount++;
       Game.combo = 1;
+      const penalty = lvl.timeoutPenalty || 0;
+      if (penalty > 0) {
+        const deducted = Math.min(Game.score, penalty);
+        Game.score -= deducted;
+        Game.penaltyScore += deducted;
+      }
       triggerBossSpeech('expired');
       queueSfx('expired');
-      addFloatingText(3.5 * TILE, 1.5 * TILE, 'Timeout! 😅', '#fbbf24');
+      addFloatingText(
+        3.5 * TILE,
+        1.5 * TILE,
+        penalty > 0 ? `-${penalty} pts! ⏰` : 'Timeout! 😅',
+        penalty > 0 ? '#fb7185' : '#fbbf24'
+      );
       ordersChanged = true;
       if (Game.orders.length === 0) Game.orderSpawnTimer = Math.min(Game.orderSpawnTimer, 1.2);
     }

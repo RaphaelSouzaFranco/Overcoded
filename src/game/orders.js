@@ -13,35 +13,50 @@ export function syncClientsFromOrders(withBob = false) {
   }));
 }
 
+function pickWeightedRecipe(pool, tierWeights) {
+  if (!tierWeights) {
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  const weights = pool.map(r => Math.max(0.05, tierWeights[r.tier] ?? 1));
+  const total = weights.reduce((acc, w) => acc + w, 0);
+  let roll = Math.random() * total;
+  for (let i = 0; i < pool.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
 export function spawnOrder() {
   const lvl = LEVELS[Game.levelIdx];
   if (Game.orders.length >= lvl.maxOrders) return;
 
   const eligible = RECIPES.filter(r => r.tier <= lvl.maxTier);
-  // Peso maior para pedidos fáceis no início da sprint
+  // Aquecimento suave no início da Sprint 1 (primeiros 25% só Tier 1)
   const progress = 1 - Game.timeLeft / lvl.duration;
   let pool = eligible;
-  if (progress < 0.25) {
+  if (Game.levelIdx === 0 && progress < 0.25) {
     const easy = eligible.filter(r => r.tier === 1);
     if (easy.length) pool = easy;
   }
-  const recipe = pool[Math.floor(Math.random() * pool.length)];
+  const recipe = pickWeightedRecipe(pool, lvl.tierWeights);
 
-  // Acha um slot visual livre no balcão (0..4)
-  const usedSlots = new Set(Game.orders.map(o => o.slot));
+  // Distribui os clientes nos 5 slots visuais do balcão (evita empilhar todos no slot 0)
+  const slotCounts = [0, 0, 0, 0, 0];
+  Game.orders.forEach(o => {
+    if (o.slot >= 0 && o.slot < 5) slotCounts[o.slot]++;
+  });
   let slot = 0;
-  for (let s = 0; s < 5; s++) {
-    if (!usedSlots.has(s)) {
-      slot = s;
-      break;
-    }
+  for (let s = 1; s < 5; s++) {
+    if (slotCounts[s] < slotCounts[slot]) slot = s;
   }
 
+  const maxTime = Math.max(20, Math.round(recipe.patience * (lvl.patienceMultiplier || 1)));
   const order = {
     id: Game.nextOrderId++,
     recipeId: recipe.id,
-    timeLeft: recipe.patience,
-    maxTime: recipe.patience,
+    timeLeft: maxTime,
+    maxTime,
     slot,
     clientColor: CLIENT_COLORS[Math.floor(Math.random() * CLIENT_COLORS.length)],
     clientHair: CLIENT_HAIRS[Math.floor(Math.random() * CLIENT_HAIRS.length)]

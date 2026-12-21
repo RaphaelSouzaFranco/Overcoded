@@ -1,5 +1,5 @@
 import { DEV_STYLES, BOSS_VERDICTS } from '../config/constants.js';
-import { LEVELS } from '../config/recipes.js';
+import { LEVELS, getScaledGoals } from '../config/recipes.js';
 import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
 import { createSmarthisTrophySVG } from '../assets/trophySvg.js';
@@ -34,12 +34,14 @@ export function showResultsScreen() {
   document.getElementById('resultsSprintLabel').textContent = `${lvl.name} — FINALIZADA!`;
   document.getElementById('resDelivered').textContent = Game.deliveredCount;
   document.getElementById('resTips').textContent = `+${Game.tipsScore}`;
-  document.getElementById('resMissed').textContent = Game.missedCount;
+  document.getElementById('resMissed').textContent =
+    Game.penaltyScore > 0 ? `${Game.missedCount} (-${Game.penaltyScore} pts)` : String(Game.missedCount);
   document.getElementById('resTotalScore').textContent = Game.score;
 
-  // Metas e Troféus Smarthis
+  // Metas escaladas pelo tamanho do squad e Troféus Smarthis
+  const scaledGoals = getScaledGoals(Game.levelIdx, Game.players.length || 1);
   let earnedCount = 0;
-  lvl.goals.forEach((g, idx) => {
+  scaledGoals.forEach((g, idx) => {
     document.getElementById(`goalScore${idx}`).textContent = g;
     const slot = document.getElementById(`trophySlot${idx}`);
     slot.className = `${idx === 1 ? 'w-28 h-40 sm:w-36 sm:h-52' : 'w-24 h-36 sm:w-32 sm:h-48'} trophy-locked`;
