@@ -7,34 +7,34 @@ export const MAX_PLAYERS = 10;
 
 // 10 Paletas exclusivas para os 10 jogadores no escritório
 export const DEV_STYLES = [
-  { label: 'Verde Tech',   shirt: '#10e59b', hair: '#1e293b', skin: '#f5c7a9' },
-  { label: 'Azul Cloud',   shirt: '#38bdf8', hair: '#78350f', skin: '#e6b18a' },
-  { label: 'Laranja RPA',  shirt: '#fb923c', hair: '#0f172a', skin: '#8d5524' },
-  { label: 'Roxo DevOps',  shirt: '#a855f7', hair: '#f59e0b', skin: '#f8d2b8' },
-  { label: 'Amarelo QA',   shirt: '#facc15', hair: '#3b1d0f', skin: '#c68642' },
-  { label: 'Rosa UX',      shirt: '#f472b6', hair: '#1e1b4b', skin: '#f3c6a5' },
-  { label: 'Ciano Data',   shirt: '#22d3ee', hair: '#b45309', skin: '#a5694f' },
-  { label: 'Coral Agile',  shirt: '#fb7185', hair: '#111827', skin: '#f1c27d' },
-  { label: 'Lima Script',  shirt: '#a3e635', hair: '#451a03', skin: '#e0ac69' },
-  { label: 'Índigo Full',  shirt: '#818cf8', hair: '#18181b', skin: '#8d5524' }
+  { label: 'Verde Tech', shirt: '#10e59b', hair: '#1e293b', skin: '#f5c7a9' },
+  { label: 'Azul Cloud', shirt: '#38bdf8', hair: '#78350f', skin: '#e6b18a' },
+  { label: 'Laranja RPA', shirt: '#fb923c', hair: '#0f172a', skin: '#8d5524' },
+  { label: 'Roxo DevOps', shirt: '#a855f7', hair: '#f59e0b', skin: '#f8d2b8' },
+  { label: 'Amarelo QA', shirt: '#facc15', hair: '#3b1d0f', skin: '#c68642' },
+  { label: 'Rosa UX', shirt: '#f472b6', hair: '#1e1b4b', skin: '#f3c6a5' },
+  { label: 'Ciano Data', shirt: '#22d3ee', hair: '#b45309', skin: '#a5694f' },
+  { label: 'Coral Agile', shirt: '#fb7185', hair: '#111827', skin: '#f1c27d' },
+  { label: 'Lima Script', shirt: '#a3e635', hair: '#451a03', skin: '#e0ac69' },
+  { label: 'Índigo Full', shirt: '#818cf8', hair: '#18181b', skin: '#8d5524' }
 ];
 
 export const BOT_NAMES = [
-  'Ana IA',
-  'Beto IA',
-  'Clara IA',
-  'Davi IA',
-  'Eva IA',
-  'Gabi IA',
-  'Hugo IA',
-  'Léo IA',
-  'Nina IA'
+  'Roberto F. IA',
+  'Zebulun IA',
+  'Thales M. IA',
+  'Nycolas O. IA',
+  'Renan B. IA',
+  'Stephanie O. IA',
+  'Gabriel A. IA',
+  'Flavio IA',
+  'Caio A. IA'
 ];
 
 export const CLIENT_COLORS = ['#60a5fa', '#f472b6', '#fbbf24', '#34d399', '#a78bfa', '#fb7185'];
 export const CLIENT_HAIRS = ['#1e293b', '#78350f', '#b45309', '#312e81', '#0f172a'];
 
-// Falas do Chefe (cabelo preto) no balão estilo quadrinhos
+// Falas do Chefe no balão estilo quadrinhos
 export const BOSS_LINES = {
   excellent: [
     'BOM SERVIÇO! Velocidade nível Smarthis!',
