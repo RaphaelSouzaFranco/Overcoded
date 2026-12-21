@@ -1,0 +1,79 @@
+import { App } from '../state/appState.js';
+import { Game } from '../state/gameState.js';
+import { AudioEngine } from '../audio/audioEngine.js';
+import { updateHudDOM } from '../ui/hud.js';
+
+export function buildNetworkSnapshot() {
+  return {
+    phase: App.phase,
+    levelIdx: Game.levelIdx,
+    timeLeft: Math.round(Game.timeLeft * 10) / 10,
+    countdown: Math.ceil(Game.countdown),
+    score: Game.score,
+    tipsScore: Game.tipsScore,
+    combo: Game.combo,
+    maxCombo: Game.maxCombo,
+    deliveredCount: Game.deliveredCount,
+    missedCount: Game.missedCount,
+    orders: Game.orders,
+    tileItems: Game.tileItems,
+    boss: Game.boss,
+    clients: Game.clients,
+    players: Game.players.map(p => ({
+      id: p.id,
+      name: p.name,
+      style: p.style,
+      isBot: p.isBot,
+      x: Math.round(p.x * 10) / 10,
+      y: Math.round(p.y * 10) / 10,
+      dirX: p.dirX,
+      dirY: p.dirY,
+      holding: p.holding,
+      coffeeTimer: p.coffeeTimer > 0 ? 1 : 0,
+      dashTimer: p.dashTimer > 0 ? 1 : 0,
+      anim: Math.round(p.anim * 10) / 10,
+      codingAt: p.codingAt,
+      deliveries: p.deliveries,
+      codedCount: p.codedCount
+    })),
+    sfx: Game.sfxQueue.splice(0, Game.sfxQueue.length)
+  };
+}
+
+export function applyNetworkState(s) {
+  App.phase = s.phase;
+  Game.levelIdx = s.levelIdx;
+  Game.timeLeft = s.timeLeft;
+  Game.countdown = s.countdown;
+  Game.score = s.score;
+  Game.tipsScore = s.tipsScore;
+  Game.combo = s.combo;
+  Game.maxCombo = s.maxCombo;
+  Game.deliveredCount = s.deliveredCount;
+  Game.missedCount = s.missedCount;
+  Game.orders = s.orders;
+  Game.tileItems = s.tileItems;
+  Game.boss = s.boss;
+  Game.clients = s.clients;
+
+  // Suavização de posições (interpolação) para o guest
+  const prevMap = new Map(Game.players.map(p => [p.id, p]));
+  Game.players = s.players.map(np => {
+    const old = prevMap.get(np.id);
+    if (old) {
+      np.renderX = old.renderX ?? old.x;
+      np.renderY = old.renderY ?? old.y;
+    } else {
+      np.renderX = np.x;
+      np.renderY = np.y;
+    }
+    return np;
+  });
+
+  if (s.sfx && s.sfx.length) {
+    s.sfx.forEach(ev => {
+      if (AudioEngine[ev]) AudioEngine[ev]();
+    });
+  }
+  updateHudDOM();
+}

@@ -1,0 +1,80 @@
+/* Botões estilo arcade 32-bit com relevo e sombra */
+.btn-32 {
+  position: relative;
+  font-family: 'Silkscreen', monospace;
+  font-weight: 700;
+  border: 3px solid #04130f;
+  border-radius: 10px;
+  box-shadow: 0 5px 0 #04130f, inset 0 3px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-32:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 0 #04130f, inset 0 3px 0 rgba(255, 255, 255, 0.35);
+}
+
+.btn-32:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #04130f, inset 0 2px 0 rgba(0, 0, 0, 0.2);
+}
+
+.btn-32:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-emerald {
+  background: linear-gradient(180deg, #27f2ab 0%, #0ec986 100%);
+  color: #032219;
+}
+
+.btn-slate {
+  background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  color: #e2e8f0;
+}
+
+.btn-amber {
+  background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+  color: #1f1303;
+}
+
+.btn-rose {
+  background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+  color: #ffffff;
+}
+
+/* Painel retro 32-bit */
+.panel-32 {
+  background: linear-gradient(180deg, rgba(13, 36, 30, 0.96) 0%, rgba(6, 20, 17, 0.98) 100%);
+  border: 3px solid #10e59b;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(16, 229, 155, 0.15);
+  border-radius: 14px;
+}
+
+/* Cartão de pedido estilo Overcooked */
+.order-ticket {
+  border: 3px solid #091316;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+  color: #0f172a;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.45);
+  animation: ticketDrop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Controles Touch */
+.touch-btn {
+  touch-action: none;
+  border: 3px solid #04130f;
+  box-shadow: 0 4px 0 #04130f;
+  transition: transform 0.06s;
+}
+
+.touch-btn:active,
+.touch-btn.pressed {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #04130f;
+  filter: brightness(1.2);
+}

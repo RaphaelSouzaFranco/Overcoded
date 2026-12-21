@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Smarthis Overcoded — Automação 32-Bit</title>
+
+  <!-- Tailwind CSS para layout responsivo e UI polida -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- PeerJS para Multiplayer P2P no Browser (até 10 jogadores via Código de Sala) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <!-- Fontes 32-bit Retro + Legibilidade -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+
+  <!-- Estilos modularizados -->
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body class="flex flex-col items-center justify-between min-h-screen p-2 sm:p-3">
+
+  <!-- Toast de Notificações (sem alert/confirm) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+  <!-- ========================================================= -->
+  <!-- TELA 1: LOBBY / MENU PRINCIPAL (ATÉ 10 JOGADORES)         -->
+  <!-- ========================================================= -->
+  <div id="lobbyScreen" class="w-full max-w-6xl mx-auto my-auto flex flex-col gap-4 py-2">
+
+    <!-- Cabeçalho com Logo Smarthis + Troféu -->
+    <div class="panel-32 p-4 sm:p-6 flex flex-col md:flex-row items-center justify-between gap-4 relative overflow-hidden">
+      <div class="flex items-center gap-4 z-10">
+        <!-- Mini Troféu Smarthis Animado -->
+        <div id="lobbyTrophyPreview" class="w-16 h-24 sm:w-20 sm:h-28 flex-shrink-0 animate-float"></div>
+        <div>
+          <div class="flex items-center gap-3 flex-wrap">
+            <!-- Logo Smarthis fiel ao anexo -->
+            <div class="bg-white px-3 py-1.5 rounded-lg border-2 border-slate-900 inline-flex items-center gap-1.5 shadow">
+              <span class="font-extrabold text-xl sm:text-2xl tracking-tight text-slate-950 leading-none" style="font-family:'Inter',sans-serif;">smarthis</span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-label="Smarthis Icon">
+                <path d="M9 4H20V15H16.5V7.5H9V4Z" fill="#10E59B"/>
+                <path d="M4 9H15V20H11.5V12.5H4V9Z" fill="#10E59B"/>
+              </svg>
+            </div>
+            <span class="font-pixel text-xs sm:text-sm px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-400 text-emerald-300">
+              32-BIT EDITION
+            </span>
+          </div>
+          <h1 class="font-pixel text-lg sm:text-2xl md:text-3xl text-emerald-300 mt-2 tracking-wide drop-shadow">
+            OVERCODED!
+          </h1>
+          <p class="text-xs sm:text-sm text-emerald-100/80 mt-1 max-w-xl">
+            Escritório caótico de automações! Colete arquivos, teclados, mouses e módulos de IA, compile nos PCs, monte as <strong>Pastas Cheias</strong> e entregue para os clientes antes do timeout!
+          </p>
+        </div>
+      </div>
+
+      <!-- Ações rápidas no topo -->
+      <div class="flex flex-wrap items-center gap-2 z-10">
+        <button id="btnToggleRecipesLobby" class="btn-32 btn-slate px-3 py-2 text-xs sm:text-sm">
+          📖 Receitas
+        </button>
+        <button id="btnSoundLobby" class="btn-32 btn-slate px-3 py-2 text-xs sm:text-sm">
+          🔊 Som: ON
+        </button>
+      </div>
+    </div>
+
+    <!-- Grade Principal do Lobby -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- Coluna Esquerda: Configuração de Jogador & Modo Multiplayer -->
+      <div class="lg:col-span-5 panel-32 p-4 sm:p-5 flex flex-col gap-4">
+        <h2 class="font-arcade text-base sm:text-lg text-emerald-300 flex items-center gap-2 border-b border-emerald-500/30 pb-2">
+          <span>👨‍💻</span> SEU DEV &amp; SALA (ATÉ 10 DEVS)
+        </h2>
+
+        <!-- Nome e Cor do Dev -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-arcade text-emerald-200 mb-1">NOME DO DEV</label>
+            <input id="inputPlayerName" type="text" maxlength="12" value="Dev 1"
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 border-2 border-emerald-500/50 text-white font-arcade text-sm focus:outline-none focus:border-emerald-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-arcade text-emerald-200 mb-1">VISUAL DO AVATAR</label>
+            <div class="flex items-center gap-2">
+              <button id="btnPrevStyle" class="btn-32 btn-slate px-2.5 py-1.5 text-xs">◀</button>
+              <div id="avatarPreviewLabel" class="flex-1 text-center font-arcade text-xs bg-slate-900/90 border-2 border-emerald-500/40 rounded-lg py-2 text-emerald-300">
+                Verde Tech
+              </div>
+              <button id="btnNextStyle" class="btn-32 btn-slate px-2.5 py-1.5 text-xs">▶</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabs de Modo de Jogo -->
+        <div class="grid grid-cols-3 gap-2">
+          <button id="tabLocal" class="btn-32 btn-emerald py-2 px-2 text-xs">🖥️ Local / Bots</button>
+          <button id="tabHost" class="btn-32 btn-slate py-2 px-2 text-xs">🌐 Criar Sala</button>
+          <button id="tabJoin" class="btn-32 btn-slate py-2 px-2 text-xs">🔑 Entrar</button>
+        </div>
+
+        <!-- Painel: Modo Local / Bots -->
+        <div id="paneLocal" class="bg-slate-950/60 border border-emerald-500/30 rounded-xl p-3 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-arcade text-xs sm:text-sm text-white">👥 2º Jogador no Teclado</div>
+              <div class="text-[11px] text-slate-400">P2 usa Setas + Enter/Shift direito</div>
+            </div>
+            <button id="btnToggleP2" class="btn-32 btn-slate px-3 py-1.5 text-xs">OFF</button>
+          </div>
+
+          <div class="flex items-center justify-between border-t border-slate-800 pt-3">
+            <div>
+              <div class="font-arcade text-xs sm:text-sm text-white">🤖 Colegas Devs (IA)</div>
+              <div class="text-[11px] text-slate-400">Encha o escritório até 10 devs!</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnBotMinus" class="btn-32 btn-slate w-8 h-8 text-sm">-</button>
+              <span id="botCountDisplay" class="font-pixel text-sm text-emerald-300 w-7 text-center">2</span>
+              <button id="btnBotPlus" class="btn-32 btn-slate w-8 h-8 text-sm">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Painel: Criar Sala Online (Host) -->
+        <div id="paneHost" class="hidden bg-slate-950/60 border border-emerald-500/30 rounded-xl p-3 flex flex-col gap-3">
+          <div class="text-xs text-emerald-100/90">
+            Crie uma sala multiplayer P2P no navegador e compartilhe o código com até <strong>9 colegas</strong> (PC ou celular)!
+          </div>
+          <div id="hostDisconnectedBox">
+            <button id="btnCreateRoom" class="btn-32 btn-emerald w-full py-2.5 text-sm">
+              🚀 GERAR CÓDIGO DA SALA
+            </button>
+          </div>
+          <div id="hostConnectedBox" class="hidden flex flex-col gap-2">
+            <div class="flex items-center justify-between bg-emerald-950/80 border-2 border-emerald-400 rounded-lg p-2.5">
+              <div>
+                <div class="text-[10px] font-arcade text-emerald-300">CÓDIGO DA SALA</div>
+                <div id="hostRoomCode" class="font-pixel text-lg sm:text-xl text-white tracking-widest">----</div>
+              </div>
+              <button id="btnCopyRoomCode" class="btn-32 btn-amber px-3 py-2 text-xs">📋 COPIAR</button>
+            </div>
+            <div class="flex items-center justify-between text-xs text-emerald-200">
+              <span id="hostStatusText">🟢 Sala aberta! Aguardando devs...</span>
+              <button id="btnCloseRoom" class="text-rose-400 underline font-arcade text-[11px]">Fechar</button>
+            </div>
+            <div class="flex items-center justify-between border-t border-slate-800 pt-2">
+              <span class="font-arcade text-xs text-slate-300">🤖 Completar com Bots IA:</span>
+              <div class="flex items-center gap-2">
+                <button id="btnHostBotMinus" class="btn-32 btn-slate w-7 h-7 text-xs">-</button>
+                <span id="hostBotCountDisplay" class="font-pixel text-xs text-emerald-300 w-5 text-center">0</span>
+                <button id="btnHostBotPlus" class="btn-32 btn-slate w-7 h-7 text-xs">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Painel: Entrar em Sala Online (Guest) -->
+        <div id="paneJoin" class="hidden bg-slate-950/60 border border-emerald-500/30 rounded-xl p-3 flex flex-col gap-3">
+          <div class="text-xs text-emerald-100/90">
+            Digite o código de 4 letras criado pelo Host da sala para conectar ao escritório:
+          </div>
+          <div class="flex gap-2">
+            <input id="inputRoomCode" type="text" maxlength="6" placeholder="EX: A7K2"
+              class="flex-1 px-3 py-2 rounded-lg bg-slate-900 border-2 border-emerald-500/50 text-white font-pixel text-base uppercase tracking-widest focus:outline-none focus:border-emerald-300" />
+            <button id="btnJoinRoom" class="btn-32 btn-emerald px-4 py-2 text-xs sm:text-sm">ENTRAR</button>
+          </div>
+          <div id="joinStatusText" class="text-xs font-arcade text-amber-300 min-h-[18px]"></div>
+        </div>
+
+        <!-- Seletor de Sprint / Dificuldade -->
+        <div>
+          <label class="block text-xs font-arcade text-emerald-200 mb-1.5">ESCOLHA A SPRINT</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-level="0" class="level-btn btn-32 btn-emerald p-2 text-left">
+              <div class="text-[11px] leading-tight">SPRINT 1</div>
+              <div class="text-[9px] opacity-80 font-sans">Onboarding</div>
+            </button>
+            <button data-level="1" class="level-btn btn-32 btn-slate p-2 text-left">
+              <div class="text-[11px] leading-tight">SPRINT 2</div>
+              <div class="text-[9px] opacity-80 font-sans">Black Friday</div>
+            </button>
+            <button data-level="2" class="level-btn btn-32 btn-slate p-2 text-left">
+              <div class="text-[11px] leading-tight">SPRINT 3</div>
+              <div class="text-[9px] opacity-80 font-sans">Caos 10 Devs</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coluna Direita: Squad (10 Slots) + Guia Rápido + Iniciar -->
+      <div class="lg:col-span-7 panel-32 p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-center justify-between border-b border-emerald-500/30 pb-2 mb-3">
+            <h2 class="font-arcade text-base sm:text-lg text-emerald-300">
+              ⚡ SQUAD NO ESCRITÓRIO (<span id="rosterCount">3</span>/10)
+            </h2>
+            <span class="text-xs text-emerald-200/75 font-arcade" id="selectedSprintMeta">Metas: 300 / 600 / 950 pts</span>
+          </div>
+
+          <!-- Grid 10 slots de Devs -->
+          <div id="rosterGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+        </div>
+
+        <!-- Mini Guia Visual de Como Jogar -->
+        <div class="bg-slate-950/70 border border-emerald-500/30 rounded-xl p-3">
+          <div class="font-arcade text-xs text-emerald-300 mb-2">💡 FLUXO DE AUTOMAÇÃO (SUPER SIMPLES!)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-[11px] text-slate-200">
+            <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-700">
+              <div class="font-arcade text-emerald-300 mb-0.5">1. PEGAR</div>
+              Pegue 🖱️ Mouse, ⌨️ Teclado, 📄 Arquivo, 📁 Pasta ou 🤖 IA nas estações.
+            </div>
+            <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-700">
+              <div class="font-arcade text-emerald-300 mb-0.5">2. BOTAR NO PC</div>
+              Coloque os itens da receita em qualquer 💻 PC — ele <strong>compila sozinho</strong>!
+            </div>
+            <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-700">
+              <div class="font-arcade text-emerald-300 mb-0.5">3. PASTA CHEIA</div>
+              Assim que terminar, pegue a <strong>📂 Pasta Cheia</strong> pronta no PC!
+            </div>
+            <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-700">
+              <div class="font-arcade text-emerald-300 mb-0.5">4. ENTREGAR</div>
+              Leve ao balcão dos Clientes! O <strong>Chefe</strong> avalia cada entrega no balão!
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-800 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-emerald-100/80">
+            <span>🎮 <strong>P1:</strong> WASD + <kbd class="px-1 bg-slate-800 rounded">Espaço/E</kbd> (Pegar/Colocar) + <kbd class="px-1 bg-slate-800 rounded">Shift</kbd> (Dash)</span>
+            <span>🎮 <strong>P2:</strong> Setas + <kbd class="px-1 bg-slate-800 rounded">Enter</kbd> + <kbd class="px-1 bg-slate-800 rounded">M</kbd> (Dash)</span>
+            <span>☕ <strong>Café:</strong> Turbo de velocidade!</span>
+          </div>
+        </div>
+
+        <!-- Botão Iniciar Sprint -->
+        <div class="flex flex-col sm:flex-row gap-3 items-center">
+          <button id="btnStartGame" class="btn-32 btn-emerald w-full py-3.5 text-base sm:text-lg tracking-wider">
+            ▶ INICIAR SPRINT!
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- TELA 2: GAMEPLAY (HUD + CANVAS 32-BIT + CONTROLES)        -->
+  <!-- ========================================================= -->
+  <div id="gameScreen" class="hidden w-full max-w-[1220px] mx-auto flex flex-col gap-2">
+
+    <!-- HUD Superior: Fila de Pedidos dos Clientes + Placar & Relógio -->
+    <div class="flex flex-col md:flex-row items-stretch justify-between gap-2">
+      <!-- Fila de Pedidos (Estilo Overcooked) -->
+      <div id="ordersBar" class="flex-1 flex items-center gap-2 overflow-x-auto pb-1 min-h-[76px]">
+        <!-- Cartões de pedidos inseridos dinamicamente -->
+      </div>
+
+      <!-- Placar, Combo e Timer -->
+      <div class="flex items-center justify-between md:justify-end gap-2 bg-slate-950/90 border-2 border-emerald-500/70 rounded-xl px-3 py-1.5 shadow-lg shrink-0">
+        <div class="text-center px-2">
+          <div class="text-[9px] font-arcade text-emerald-300">PONTOS</div>
+          <div id="hudScore" class="font-pixel text-sm sm:text-base text-white">0</div>
+        </div>
+        <div class="w-px h-8 bg-emerald-500/30"></div>
+        <div class="text-center px-2">
+          <div class="text-[9px] font-arcade text-amber-300">COMBO</div>
+          <div id="hudCombo" class="font-pixel text-sm sm:text-base text-amber-300">x1</div>
+        </div>
+        <div class="w-px h-8 bg-emerald-500/30"></div>
+        <div class="text-center px-2">
+          <div class="text-[9px] font-arcade text-sky-300">TEMPO</div>
+          <div id="hudTimer" class="font-pixel text-sm sm:text-base text-emerald-300">03:00</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Container Responsivo do Canvas 32-bit (Proporção 18:11) -->
+    <div class="relative w-full mx-auto rounded-2xl overflow-hidden border-4 border-slate-950 shadow-2xl bg-[#0c1619]"
+         style="aspect-ratio: 18 / 11; max-height: 70vh;">
+      <canvas id="gameCanvas"></canvas>
+      <div id="crtLayer" class="crt-overlay absolute inset-0 hidden"></div>
+
+      <!-- Banner de Contagem Regressiva (3, 2, 1, CODAR!) -->
+      <div id="countdownOverlay" class="hidden absolute inset-0 bg-black/55 flex items-center justify-center z-20 pointer-events-none">
+        <div id="countdownText" class="font-pixel text-4xl sm:text-6xl text-emerald-300 drop-shadow-[0_6px_0_#04130f]">3</div>
+      </div>
+    </div>
+
+    <!-- Barra de Botões FORA do Canvas (Centro Inferior) -->
+    <div class="flex flex-wrap items-center justify-center gap-2 py-1">
+      <button id="btnRecipeModalGame" class="btn-32 btn-slate px-3 py-2 text-xs">📖 Receitas</button>
+      <button id="btnToggleSoundGame" class="btn-32 btn-slate px-3 py-2 text-xs">🔊 SFX</button>
+      <button id="btnToggleMusicGame" class="btn-32 btn-slate px-3 py-2 text-xs">🎵 BGM: ON</button>
+      <button id="btnToggleCRT" class="btn-32 btn-slate px-3 py-2 text-xs">📺 CRT</button>
+      <button id="btnToggleTouch" class="btn-32 btn-slate px-3 py-2 text-xs">📱 Controles Touch</button>
+      <button id="btnEndShiftEarly" class="btn-32 btn-amber px-3 py-2 text-xs">🏁 Encerrar Sprint</button>
+      <button id="btnBackToLobby" class="btn-32 btn-rose px-3 py-2 text-xs">🚪 Sair</button>
+    </div>
+
+    <!-- Controles Touch (exibidos em mobile ou ao ativar) -->
+    <div id="touchControls" class="hidden w-full max-w-xl mx-auto flex items-center justify-between px-2 py-2 bg-slate-950/80 border-2 border-emerald-500/40 rounded-2xl">
+      <!-- D-Pad -->
+      <div class="grid grid-cols-3 gap-1.5 w-36 h-36">
+        <div></div>
+        <button data-dir="up" class="touch-btn bg-slate-700 text-white rounded-xl font-bold text-lg flex items-center justify-center">▲</button>
+        <div></div>
+        <button data-dir="left" class="touch-btn bg-slate-700 text-white rounded-xl font-bold text-lg flex items-center justify-center">◀</button>
+        <div class="bg-slate-900 rounded-xl border border-slate-700"></div>
+        <button data-dir="right" class="touch-btn bg-slate-700 text-white rounded-xl font-bold text-lg flex items-center justify-center">▶</button>
+        <div></div>
+        <button data-dir="down" class="touch-btn bg-slate-700 text-white rounded-xl font-bold text-lg flex items-center justify-center">▼</button>
+        <div></div>
+      </div>
+
+      <!-- Botões de Ação -->
+      <div class="flex flex-col gap-2.5 items-end">
+        <div class="flex gap-2.5">
+          <button id="touchDash" class="touch-btn bg-amber-400 text-slate-950 font-arcade text-xs px-4 py-4 rounded-2xl font-bold">
+            ⚡ DASH
+          </button>
+          <button id="touchAction" class="touch-btn bg-emerald-400 text-slate-950 font-arcade text-sm px-5 py-4 rounded-2xl font-bold">
+            ✋ PEGAR / BOTAR
+          </button>
+        </div>
+        <div class="text-[10px] font-arcade text-emerald-200/70">Coloque os itens no PC e ele compila sozinho!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- TELA 3: RESULTADO DA SPRINT + TROFÉUS SMARTHIS 2026       -->
+  <!-- ========================================================= -->
+  <div id="resultsScreen" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+    <div class="panel-32 max-w-2xl w-full p-5 sm:p-7 flex flex-col items-center gap-5 my-auto relative">
+      <div class="text-center">
+        <div class="font-arcade text-xs text-emerald-300 tracking-widest uppercase" id="resultsSprintLabel">SPRINT 1 CONCLUÍDA!</div>
+        <h2 class="font-pixel text-xl sm:text-2xl text-white mt-1">METAS DA SPRINT</h2>
+      </div>
+
+      <!-- 3 Troféus Smarthis "Melhores do Ano 2026" (Estilo Estrelas do Overcooked) -->
+      <div class="grid grid-cols-3 gap-3 sm:gap-6 w-full max-w-lg items-end justify-items-center py-2">
+        <div class="flex flex-col items-center gap-1.5">
+          <div id="trophySlot0" class="w-24 h-36 sm:w-32 sm:h-48 trophy-locked"></div>
+          <div class="font-arcade text-xs text-emerald-200 bg-slate-900/90 border border-emerald-500/40 px-2.5 py-1 rounded-lg">
+            META 1: <span id="goalScore0" class="text-white">300</span>
+          </div>
+        </div>
+        <div class="flex flex-col items-center gap-1.5 -mt-4">
+          <div id="trophySlot1" class="w-28 h-40 sm:w-36 sm:h-52 trophy-locked"></div>
+          <div class="font-arcade text-xs text-emerald-200 bg-slate-900/90 border border-emerald-500/40 px-2.5 py-1 rounded-lg">
+            META 2: <span id="goalScore1" class="text-white">600</span>
+          </div>
+        </div>
+        <div class="flex flex-col items-center gap-1.5">
+          <div id="trophySlot2" class="w-24 h-36 sm:w-32 sm:h-48 trophy-locked"></div>
+          <div class="font-arcade text-xs text-emerald-200 bg-slate-900/90 border border-emerald-500/40 px-2.5 py-1 rounded-lg">
+            META 3: <span id="goalScore2" class="text-white">950</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Veredito do Chefe -->
+      <div id="resultsBossQuote" class="bg-white text-slate-950 border-4 border-slate-950 rounded-2xl px-4 py-2.5 font-arcade text-xs sm:text-sm text-center shadow-lg max-w-lg">
+        "Bom serviço, time! Rumo aos Melhores do Ano 2026!"
+      </div>
+
+      <!-- Resumo de Pontuação (Overcooked Breakdown) -->
+      <div class="w-full max-w-md bg-slate-950/75 border border-emerald-500/30 rounded-xl p-4 flex flex-col gap-2 text-sm">
+        <div class="flex justify-between">
+          <span class="text-slate-300">📂 Automações Entregues:</span>
+          <span id="resDelivered" class="font-arcade text-emerald-300">0</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-300">⚡ Bônus de Agilidade &amp; Combo:</span>
+          <span id="resTips" class="font-arcade text-amber-300">+0</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-slate-300">⏰ Pedidos Expirados:</span>
+          <span id="resMissed" class="font-arcade text-rose-300">0</span>
+        </div>
+        <div class="border-t border-emerald-500/30 pt-2 mt-1 flex justify-between items-center">
+          <span class="font-arcade text-white text-base">PONTUAÇÃO TOTAL:</span>
+          <span id="resTotalScore" class="font-pixel text-xl text-emerald-300">0</span>
+        </div>
+      </div>
+
+      <!-- Top Devs da Sprint -->
+      <div id="resMvpList" class="w-full max-w-md flex flex-wrap justify-center gap-2"></div>
+
+      <!-- Botões Finais -->
+      <div class="flex flex-wrap justify-center gap-3 w-full">
+        <button id="btnReplaySprint" class="btn-32 btn-emerald px-5 py-3 text-sm">🔄 Jogar Novamente</button>
+        <button id="btnNextSprint" class="btn-32 btn-amber px-5 py-3 text-sm">⏭️ Próxima Sprint</button>
+        <button id="btnResultsLobby" class="btn-32 btn-slate px-5 py-3 text-sm">🏠 Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL DE RECEITAS (ENTREGÁVEIS DE AUTOMAÇÃO)              -->
+  <!-- ========================================================= -->
+  <div id="recipesModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="panel-32 max-w-2xl w-full p-5 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-emerald-500/30 pb-3 mb-4">
+        <h3 class="font-arcade text-base sm:text-lg text-emerald-300">📖 CATÁLOGO DE AUTOMAÇÕES SMARTHIS</h3>
+        <button id="btnCloseRecipes" class="btn-32 btn-rose px-3 py-1 text-xs">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 mb-3">
+        Basta levar os ingredientes abaixo para qualquer <strong>💻 PC</strong>. Assim que a receita estiver completa no PC, ele <strong>compila sozinho automaticamente</strong> e gera a <strong>📂 Pasta Cheia</strong> pronta para entregar ao cliente!
+      </p>
+      <div id="recipesCatalogGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- Motor modularizado (ES Modules) -->
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
