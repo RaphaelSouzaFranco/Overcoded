@@ -88,7 +88,7 @@ export const LEVELS = [
     maxOrders: 5
   },
   {
-    name: 'Sprint 2 — Black Friday RPA',
+    name: 'Sprint 2 — Contratação',
     duration: 210,
     goals: [480, 900, 1400],
     maxTier: 3,
@@ -96,7 +96,7 @@ export const LEVELS = [
     maxOrders: 6
   },
   {
-    name: 'Sprint 3 — Caos 10 Devs',
+    name: 'Sprint 3 — Deploy Sexta-Feira',
     duration: 240,
     goals: [750, 1400, 2200],
     maxTier: 3,
