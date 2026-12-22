@@ -69,6 +69,13 @@ export function bindInputEvents() {
     Keys[e.code] = false;
   });
 
+  // Limpa teclas presas caso o jogador alterne de aba/janela enquanto segura movimento
+  window.addEventListener('blur', () => {
+    Object.keys(Keys).forEach(k => {
+      Keys[k] = false;
+    });
+  });
+
   // Controles Touch (D-Pad e Botões)
   const dirState = { up: false, down: false, left: false, right: false };
   const syncTouchDir = () => {

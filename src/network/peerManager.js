@@ -3,7 +3,7 @@ import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
 import { AudioEngine } from '../audio/audioEngine.js';
 import { showToast } from '../ui/notifications.js';
-import { buildNetworkSnapshot, applyNetworkState } from './stateSync.js';
+import { buildNetworkSnapshot, applyNetworkState, resetNetworkSequence } from './stateSync.js';
 
 let netSyncAccum = 0;
 
@@ -48,6 +48,7 @@ export function closePeer() {
     App.peer = null;
   }
   App.roomCode = '';
+  resetNetworkSequence();
 }
 
 export function broadcastLobbyState() {
@@ -120,6 +121,7 @@ function handleGuestReceivedData(data) {
     handlers.onLevelButtonsUpdate();
     handlers.onRosterRender();
   } else if (data.type === 'start') {
+    resetNetworkSequence();
     App.selectedLevel = data.level;
     handlers.onEnterGame();
     App.phase = 'countdown';

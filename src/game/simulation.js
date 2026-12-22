@@ -1,4 +1,4 @@
-import { TILE } from '../config/constants.js';
+import { GRID_W, GRID_H, TILE } from '../config/constants.js';
 import { LEVELS } from '../config/recipes.js';
 import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
@@ -14,16 +14,110 @@ import { finishSprint } from './matchManager.js';
 import { syncHostNetwork } from '../network/peerManager.js';
 import { updateCountdownOverlay, updateHudDOM } from '../ui/hud.js';
 
+const PLAYER_RADIUS = 7;
+
 let guestInputAccum = 0;
 let hudTimerAccum = 0;
+let lastGuestSentDx = 0;
+let lastGuestSentDy = 0;
+
+function canStand(nx, ny) {
+  const r = PLAYER_RADIUS;
+  return (
+    isWalkable(Math.floor((nx - r) / TILE), Math.floor((ny - r) / TILE)) &&
+    isWalkable(Math.floor((nx + r) / TILE), Math.floor((ny - r) / TILE)) &&
+    isWalkable(Math.floor((nx - r) / TILE), Math.floor((ny + r) / TILE)) &&
+    isWalkable(Math.floor((nx + r) / TILE), Math.floor((ny + r) / TILE))
+  );
+}
+
+// Move com sub-passos em velocidades altas (Dash + Café) para encostar suave sem atravessar ou travar
+function movePlayerSafe(p, mx, my) {
+  const maxStep = Math.max(Math.abs(mx), Math.abs(my));
+  const steps = maxStep > 4 ? Math.ceil(maxStep / 4) : 1;
+  const sx = mx / steps;
+  const sy = my / steps;
+  for (let s = 0; s < steps; s++) {
+    if (sx !== 0 && canStand(p.x + sx, p.y)) p.x += sx;
+    if (sy !== 0 && canStand(p.x, p.y + sy)) p.y += sy;
+  }
+}
+
+// Garante matematicamente que nenhum player jamais fique preso dentro da margem de um tile sólido
+function resolveWallOverlap(p) {
+  if (canStand(p.x, p.y)) return;
+
+  const r = PLAYER_RADIUS + 0.25;
+  let gx = Math.max(0, Math.min(GRID_W - 1, Math.floor(p.x / TILE)));
+  let gy = Math.max(0, Math.min(GRID_H - 1, Math.floor(p.y / TILE)));
+
+  // Se o centro caiu em tile não-caminhável, resgata para o tile caminhável mais próximo
+  if (!isWalkable(gx, gy)) {
+    let bestDist = Infinity;
+    let bestGx = gx;
+    let bestGy = gy;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const nx = gx + dx;
+        const ny = gy + dy;
+        if (!isWalkable(nx, ny)) continue;
+        const cx = (nx + 0.5) * TILE;
+        const cy = (ny + 0.5) * TILE;
+        const d = Math.hypot(cx - p.x, cy - p.y);
+        if (d < bestDist) {
+          bestDist = d;
+          bestGx = nx;
+          bestGy = ny;
+        }
+      }
+    }
+    p.x = (bestGx + 0.5) * TILE;
+    p.y = (bestGy + 0.5) * TILE;
+    return;
+  }
+
+  // Empurra apenas para fora das bordas sólidas adjacentes ao tile atual
+  const minX = isWalkable(gx - 1, gy) ? -Infinity : gx * TILE + r;
+  const maxX = isWalkable(gx + 1, gy) ? Infinity : (gx + 1) * TILE - r;
+  const minY = isWalkable(gx, gy - 1) ? -Infinity : gy * TILE + r;
+  const maxY = isWalkable(gx, gy + 1) ? Infinity : (gy + 1) * TILE - r;
+
+  p.x = Math.max(minX, Math.min(maxX, p.x));
+  p.y = Math.max(minY, Math.min(maxY, p.y));
+
+  // Caso ainda toque uma quina diagonal sólida, puxa levemente para o centro do tile atual
+  if (!canStand(p.x, p.y)) {
+    const cx = (gx + 0.5) * TILE;
+    const cy = (gy + 0.5) * TILE;
+    for (let step = 1; step <= 6; step++) {
+      const t = step / 6;
+      const tx = p.x + (cx - p.x) * t;
+      const ty = p.y + (cy - p.y) * t;
+      if (canStand(tx, ty)) {
+        p.x = tx;
+        p.y = ty;
+        return;
+      }
+    }
+    p.x = cx;
+    p.y = cy;
+  }
+}
 
 export function stepSimulation(dt) {
   // Guest apenas envia inputs e interpola posições recebidas
   if (App.mode === 'guest') {
     const inp = getLocalPlayerInput(false);
     guestInputAccum += dt;
-    if (App.hostConn && App.hostConn.open && (guestInputAccum >= 0.04 || inp.interactJust || inp.dashJust)) {
+    const dirChanged = inp.dx !== lastGuestSentDx || inp.dy !== lastGuestSentDy;
+    if (
+      App.hostConn &&
+      App.hostConn.open &&
+      (guestInputAccum >= 0.05 || dirChanged || inp.interactJust || inp.dashJust)
+    ) {
       guestInputAccum = 0;
+      lastGuestSentDx = inp.dx;
+      lastGuestSentDy = inp.dy;
       try {
         App.hostConn.send({
           type: 'input',
@@ -128,6 +222,12 @@ export function stepSimulation(dt) {
     if (Game.boss.moodTimer <= 0) Game.boss.mood = 'idle';
   }
 
+  // Mapa O(1) de conexões online por playerId (evita alocar arrays a 60 FPS)
+  const guestByPlayerId = new Map();
+  App.guestConns.forEach(g => {
+    guestByPlayerId.set(g.playerId, g);
+  });
+
   // 5) Movimento e Ações dos Jogadores (até 10!)
   Game.players.forEach(p => {
     let inp;
@@ -139,7 +239,7 @@ export function stepSimulation(dt) {
       inp = getLocalPlayerInput(true);
     } else {
       // Jogador Online (Guest)
-      const gEntry = Array.from(App.guestConns.values()).find(g => g.playerId === p.id);
+      const gEntry = guestByPlayerId.get(p.id);
       if (gEntry) {
         inp = { ...gEntry.input };
         gEntry.input.interactJust = false;
@@ -171,22 +271,9 @@ export function stepSimulation(dt) {
       p.anim += dt * (p.coffeeTimer > 0 ? 14 : 10);
     }
 
-    // Colisão suave com o grid (permite deslizar nas paredes!)
-    const r = 7;
-    const canStand = (nx, ny) => {
-      return (
-        isWalkable(Math.floor((nx - r) / TILE), Math.floor((ny - r) / TILE)) &&
-        isWalkable(Math.floor((nx + r) / TILE), Math.floor((ny - r) / TILE)) &&
-        isWalkable(Math.floor((nx - r) / TILE), Math.floor((ny + r) / TILE)) &&
-        isWalkable(Math.floor((nx + r) / TILE), Math.floor((ny + r) / TILE))
-      );
-    };
-
-    if (canStand(p.x + mx, p.y)) p.x += mx;
-    if (canStand(p.x, p.y + my)) p.y += my;
-
-    p.renderX = p.x;
-    p.renderY = p.y;
+    // Garante posição válida antes de tentar mover e desliza com segurança
+    resolveWallOverlap(p);
+    movePlayerSafe(p, mx, my);
 
     if (inp.interactJust) {
       handlePlayerInteract(p);
@@ -194,7 +281,7 @@ export function stepSimulation(dt) {
     p.codingAt = null;
   });
 
-  // Separação elástica suave entre Devs (para 10 devs nunca travarem em corredores!)
+  // Separação elástica suave entre Devs respeitando o raio completo da hitbox (nunca empurra para dentro da parede!)
   for (let i = 0; i < Game.players.length; i++) {
     for (let j = i + 1; j < Game.players.length; j++) {
       const a = Game.players[i];
@@ -204,20 +291,23 @@ export function stepSimulation(dt) {
       const dist = Math.hypot(dx, dy);
       const minDist = 12;
       if (dist > 0.01 && dist < minDist) {
-        const push = (minDist - dist) * 0.14;
+        const push = Math.min(2.2, (minDist - dist) * 0.14);
         const nx = (dx / dist) * push;
         const ny = (dy / dist) * push;
-        if (isWalkable(Math.floor((a.x - nx) / TILE), Math.floor((a.y - ny) / TILE))) {
-          a.x -= nx;
-          a.y -= ny;
-        }
-        if (isWalkable(Math.floor((b.x + nx) / TILE), Math.floor((b.y + ny) / TILE))) {
-          b.x += nx;
-          b.y += ny;
-        }
+        if (canStand(a.x - nx, a.y)) a.x -= nx;
+        if (canStand(a.x, a.y - ny)) a.y -= ny;
+        if (canStand(b.x + nx, b.y)) b.x += nx;
+        if (canStand(b.x, b.y + ny)) b.y += ny;
       }
     }
   }
+
+  // Rede de segurança final + sincronização da posição de renderização pós-separação
+  Game.players.forEach(p => {
+    resolveWallOverlap(p);
+    p.renderX = p.x;
+    p.renderY = p.y;
+  });
 
   // 6) Compilação AUTOMÁTICA nos PCs (colocou a receita, compila sozinho!)
   Object.entries(Game.tileItems).forEach(([key, item]) => {

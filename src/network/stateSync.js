@@ -3,8 +3,18 @@ import { Game } from '../state/gameState.js';
 import { AudioEngine } from '../audio/audioEngine.js';
 import { updateHudDOM } from '../ui/hud.js';
 
+let snapshotSeq = 0;
+let lastAppliedSeq = 0;
+
+export function resetNetworkSequence() {
+  snapshotSeq = 0;
+  lastAppliedSeq = 0;
+}
+
 export function buildNetworkSnapshot() {
+  snapshotSeq++;
   return {
+    seq: snapshotSeq,
     phase: App.phase,
     levelIdx: Game.levelIdx,
     timeLeft: Math.round(Game.timeLeft * 10) / 10,
@@ -43,6 +53,12 @@ export function buildNetworkSnapshot() {
 }
 
 export function applyNetworkState(s) {
+  // Descarta pacotes antigos fora de ordem (evita teleporte/travamento em conexões unreliable)
+  if (typeof s.seq === 'number') {
+    if (s.seq < lastAppliedSeq) return;
+    lastAppliedSeq = s.seq;
+  }
+
   App.phase = s.phase;
   Game.levelIdx = s.levelIdx;
   Game.timeLeft = s.timeLeft;

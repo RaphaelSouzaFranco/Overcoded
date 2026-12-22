@@ -7,7 +7,7 @@ import { AudioEngine } from '../audio/audioEngine.js';
 import { buildRoster } from './roster.js';
 import { spawnOrder } from './orders.js';
 import { broadcastGamePacket } from '../network/peerManager.js';
-import { buildNetworkSnapshot } from '../network/stateSync.js';
+import { buildNetworkSnapshot, resetNetworkSequence } from '../network/stateSync.js';
 import { showToast } from '../ui/notifications.js';
 import { updateHudDOM } from '../ui/hud.js';
 import { enterGameScreen, showResultsScreen } from '../ui/screens.js';
@@ -84,6 +84,7 @@ export function startSprintMatch() {
   });
 
   App.phase = 'countdown';
+  resetNetworkSequence();
   enterGameScreen();
   spawnOrder();
   if (Game.players.length >= 4) spawnOrder();
