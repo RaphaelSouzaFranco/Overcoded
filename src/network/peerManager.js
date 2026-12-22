@@ -5,7 +5,45 @@ import { AudioEngine } from '../audio/audioEngine.js';
 import { showToast } from '../ui/notifications.js';
 import { buildNetworkSnapshot, applyNetworkState, resetNetworkSequence } from './stateSync.js';
 
+const CONNECT_TIMEOUT_MS = 12000;
+const HELLO_RETRY_MS = 1800;
+const PEER_CONFIG = {
+  debug: 0,
+  config: {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ]
+  }
+};
+
 let netSyncAccum = 0;
+let joinTimeoutId = null;
+let helloRetryId = null;
+let hostTimeoutId = null;
+let guestWelcomed = false;
+
+function clearNetworkTimers() {
+  if (joinTimeoutId) {
+    clearTimeout(joinTimeoutId);
+    joinTimeoutId = null;
+  }
+  if (helloRetryId) {
+    clearTimeout(helloRetryId);
+    helloRetryId = null;
+  }
+  if (hostTimeoutId) {
+    clearTimeout(hostTimeoutId);
+    hostTimeoutId = null;
+  }
+}
+
+function setJoinButtonLoading(loading) {
+  const btn = document.getElementById('btnJoinRoom');
+  if (!btn) return;
+  btn.disabled = loading;
+  btn.textContent = loading ? 'CONECTANDO...' : 'ENTRAR';
+}
 
 // Callbacks de UI registrados no bootstrap para manter baixo acoplamento
 const handlers = {
@@ -29,6 +67,9 @@ function generateRoomCode() {
 }
 
 export function closePeer() {
+  clearNetworkTimers();
+  guestWelcomed = false;
+  setJoinButtonLoading(false);
   if (App.hostConn) {
     try {
       App.hostConn.close();
@@ -82,6 +123,13 @@ export function syncHostNetwork(dt) {
 function handleHostReceivedData(conn, data) {
   if (!data || !data.type) return;
   if (data.type === 'hello') {
+    // Idempotente caso o Guest reenvie hello após perda de pacote
+    if (App.guestConns.has(conn.peer)) {
+      const existing = App.guestConns.get(conn.peer);
+      conn.send({ type: 'welcome', playerId: existing.playerId, level: App.selectedLevel });
+      conn.send({ type: 'lobby', roster: App.roster, level: App.selectedLevel });
+      return;
+    }
     const idx = 2 + App.guestConns.size;
     const playerId = 'net_' + conn.peer.slice(-5) + '_' + idx;
     App.guestConns.set(conn.peer, {
@@ -110,8 +158,19 @@ function handleHostReceivedData(conn, data) {
 function handleGuestReceivedData(data) {
   if (!data || !data.type) return;
   if (data.type === 'full') {
+    clearNetworkTimers();
+    setJoinButtonLoading(false);
     document.getElementById('joinStatusText').textContent = '❌ Sala cheia (10/10 jogadores).';
+    showToast('A sala já atingiu o limite de 10 jogadores.', 'warn');
   } else if (data.type === 'welcome') {
+    clearNetworkTimers();
+    setJoinButtonLoading(false);
+    if (!guestWelcomed) {
+      guestWelcomed = true;
+      document.getElementById('joinStatusText').textContent =
+        `🟢 Conectado à sala ${App.roomCode}! Aguardando o Host iniciar...`;
+      showToast(`Conectado à sala ${App.roomCode}!`, 'success');
+    }
     App.myPlayerId = data.playerId;
     App.selectedLevel = data.level || 0;
     handlers.onLevelButtonsUpdate();
@@ -154,13 +213,30 @@ export function createOnlineRoom() {
   document.getElementById('hostStatusText').textContent = '🟡 Conectando ao servidor de sala...';
 
   try {
-    App.peer = new PeerCtor('smarthis-ovc-' + code, { debug: 0 });
+    App.peer = new PeerCtor('smarthis-ovc-' + code, PEER_CONFIG);
+    hostTimeoutId = setTimeout(() => {
+      if (App.mode === 'host' && App.peer && !App.peer.open) {
+        closePeer();
+        document.getElementById('hostStatusText').textContent =
+          '⏱️ Tempo esgotado ao conectar ao servidor de salas. Tente novamente ou jogue Local.';
+        showToast('Timeout ao abrir a sala online.', 'error');
+      }
+    }, CONNECT_TIMEOUT_MS);
+
     App.peer.on('open', () => {
+      if (hostTimeoutId) {
+        clearTimeout(hostTimeoutId);
+        hostTimeoutId = null;
+      }
       document.getElementById('hostStatusText').textContent = '🟢 Sala aberta! Compartilhe o código (até 10 devs).';
       showToast(`Sala ${code} criada com sucesso!`, 'success');
       handlers.onLobbyRefresh();
     });
     App.peer.on('error', err => {
+      if (hostTimeoutId) {
+        clearTimeout(hostTimeoutId);
+        hostTimeoutId = null;
+      }
       document.getElementById('hostStatusText').textContent = '⚠️ Erro de conexão: ' + (err.type || 'rede');
       showToast('Não foi possível abrir sala online. Tente novamente ou jogue Local!', 'warn');
     });
@@ -211,30 +287,78 @@ export function joinOnlineRoom() {
   closePeer();
   App.mode = 'guest';
   App.roomCode = code;
+  guestWelcomed = false;
   const statusEl = document.getElementById('joinStatusText');
   statusEl.textContent = `🟡 Conectando à sala ${code}...`;
+  setJoinButtonLoading(true);
+
+  const failJoin = (msg, toastMsg) => {
+    closePeer();
+    statusEl.textContent = msg;
+    if (toastMsg) showToast(toastMsg, 'error');
+  };
+
+  joinTimeoutId = setTimeout(() => {
+    if (!guestWelcomed) {
+      failJoin(
+        `⏱️ Tempo esgotado ao conectar à sala ${code}. Verifique o código, se o Host ainda está aberto ou se sua rede/firewall bloqueia conexões P2P.`,
+        `Timeout ao conectar à sala ${code}. Tente novamente!`
+      );
+    }
+  }, CONNECT_TIMEOUT_MS);
 
   try {
-    App.peer = new PeerCtor({ debug: 0 });
-    App.peer.on('open', () => {
-      const conn = App.peer.connect('smarthis-ovc-' + code, { reliable: false });
+    const myPeer = new PeerCtor(PEER_CONFIG);
+    App.peer = myPeer;
+    myPeer.on('open', () => {
+      if (App.peer !== myPeer) return;
+      const conn = myPeer.connect('smarthis-ovc-' + code, { reliable: false });
       App.hostConn = conn;
       conn.on('open', () => {
-        statusEl.textContent = `🟢 Conectado à sala ${code}! Aguardando o Host iniciar...`;
-        conn.send({ type: 'hello', name: App.p1Name, style: App.p1Style });
-        showToast(`Conectado à sala ${code}!`, 'success');
+        if (App.hostConn !== conn) return;
+        statusEl.textContent = `🟡 Validando entrada na sala ${code}...`;
+        const sendHello = () => {
+          try {
+            if (conn.open) conn.send({ type: 'hello', name: App.p1Name, style: App.p1Style });
+          } catch (_) {}
+        };
+        sendHello();
+        // Reenvio único caso o pacote inicial 'hello' se perca em canal unreliable
+        helloRetryId = setTimeout(() => {
+          if (!guestWelcomed && App.hostConn === conn) sendHello();
+        }, HELLO_RETRY_MS);
       });
       conn.on('data', handleGuestReceivedData);
+      conn.on('error', () => {
+        if (App.hostConn !== conn) return;
+        failJoin(
+          `❌ Erro na conexão P2P com a sala ${code}. Tente novamente ou troque de rede.`,
+          'Falha na conexão P2P com o Host.'
+        );
+      });
       conn.on('close', () => {
-        statusEl.textContent = '🔴 Conexão com a sala encerrada.';
-        showToast('Desconectado do Host.', 'warn');
+        if (App.hostConn !== conn) return;
+        clearNetworkTimers();
+        setJoinButtonLoading(false);
+        const wasWelcomed = guestWelcomed;
+        guestWelcomed = false;
+        statusEl.textContent = wasWelcomed
+          ? '🔴 Conexão com a sala encerrada.'
+          : `❌ Não foi possível concluir a entrada na sala ${code}.`;
+        showToast(wasWelcomed ? 'Desconectado do Host.' : 'Conexão encerrada antes de entrar.', 'warn');
         if (App.phase !== 'lobby') handlers.onReturnToLobby(false);
       });
     });
-    App.peer.on('error', () => {
-      statusEl.textContent = '❌ Sala não encontrada ou bloqueada na rede.';
+    myPeer.on('error', err => {
+      if (App.peer !== myPeer) return;
+      const errType = err && err.type ? err.type : '';
+      const msg =
+        errType === 'peer-unavailable'
+          ? `❌ Sala ${code} não encontrada. Verifique se o código está correto e se o Host está ativo.`
+          : `❌ Falha ao conectar à sala ${code} (${errType || 'rede bloqueada'}).`;
+      failJoin(msg, errType === 'peer-unavailable' ? `Sala ${code} não encontrada.` : 'Erro de conexão na rede.');
     });
   } catch (e) {
-    statusEl.textContent = '❌ Falha ao conectar.';
+    failJoin('❌ Falha ao conectar.', 'Erro ao iniciar conexão P2P.');
   }
 }
