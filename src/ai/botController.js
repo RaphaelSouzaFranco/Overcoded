@@ -1,20 +1,115 @@
-import { TILE } from '../config/constants.js';
+import { TILE, BOT_DIFFICULTIES } from '../config/constants.js';
 import { INGREDIENTS } from '../config/recipes.js';
+import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
 import { getRecipeById, canAddIngredientToPC } from '../core/items.js';
 import { tileAt, tileKey, getFacingTile } from '../core/mapUtils.js';
 import { findReachableTarget } from './pathfinding.js';
 
-// Descobre qual pedido ativo precisa de ajuda para este bot
-function pickOrderForBot(p) {
-  if (Game.orders.length === 0) return null;
-  const idx = Math.max(0, Game.players.indexOf(p));
-  return Game.orders[idx % Game.orders.length] || Game.orders[0];
+// Conta quantos pedidos ativos existem por receita e quantos já estão cobertos (prontos, compilando, na mão ou iniciados)
+function buildRecipeDemandSnapshot(self, visibleOrders) {
+  const demand = {};
+  visibleOrders.forEach(o => {
+    demand[o.recipeId] = (demand[o.recipeId] || 0) + 1;
+  });
+
+  const covered = {};
+  const addCovered = rId => {
+    if (!rId) return;
+    covered[rId] = (covered[rId] || 0) + 1;
+  };
+
+  // Pastas prontas nas mãos de qualquer dev (humano ou bot) + bots iniciando receita
+  Game.players.forEach(pl => {
+    if (pl.holding && pl.holding.kind === 'deliveredFolder') {
+      addCovered(pl.holding.recipeId);
+    }
+    if (pl !== self && pl.botIntent && pl.botIntent.kind === 'startOrder') {
+      addCovered(pl.botIntent.recipeId);
+    }
+  });
+
+  // Pastas prontas e PCs compilando/incompletos no mapa
+  const partialPCs = [];
+  Object.entries(Game.tileItems).forEach(([key, item]) => {
+    if (!item) return;
+    if (item.kind === 'deliveredFolder') {
+      addCovered(item.recipeId);
+    } else if (item.kind === 'pcJob') {
+      if (item.recipeId) {
+        addCovered(item.recipeId);
+      } else {
+        partialPCs.push({ key, item });
+      }
+    }
+  });
+
+  // Associa cada PC parcial à receita ativa mais urgente que ele consegue completar (sem duplicar cobertura)
+  const urgentOrders = [...visibleOrders].sort((a, b) => a.timeLeft / a.maxTime - b.timeLeft / b.maxTime);
+  const partialAssignments = new Map();
+
+  partialPCs.forEach(({ key, item }) => {
+    let bestOrder = urgentOrders.find(o => {
+      const r = getRecipeById(o.recipeId);
+      return (covered[o.recipeId] || 0) < (demand[o.recipeId] || 0) && item.items.every(it => r.reqs.includes(it));
+    });
+    if (!bestOrder) {
+      bestOrder = urgentOrders.find(o => {
+        const r = getRecipeById(o.recipeId);
+        return item.items.every(it => r.reqs.includes(it));
+      });
+    }
+    if (bestOrder) {
+      partialAssignments.set(key, bestOrder.recipeId);
+      addCovered(bestOrder.recipeId);
+    }
+  });
+
+  return { demand, covered, urgentOrders, partialAssignments };
+}
+
+// Verifica se outro bot já reservou uma tarefa idêntica (evita efeito manada!)
+function isReservedByOther(self, predicate) {
+  return Game.players.some(other => other !== self && other.isBot && other.botIntent && predicate(other.botIntent, other));
+}
+
+// Conta quantos colegas já estão trazendo/buscando um ingrediente específico para um PC
+function isIngredientInFlightForPC(self, pcKey, ingType) {
+  return isReservedByOther(
+    self,
+    intent =>
+      (intent.kind === 'deliverToPC' || intent.kind === 'fetchForPC') &&
+      intent.pcKey === pcKey &&
+      intent.ingType === ingType
+  );
+}
+
+// Tenta reaproveitar o ingrediente solto de uma bancada (T) antes de ir até a caixa de suprimentos
+function findIngredientSource(self, ingType) {
+  const fromBench = findReachableTarget(self, 'T', (gx, gy) => {
+    const key = tileKey(gx, gy);
+    const it = Game.tileItems[key];
+    if (!it || it.kind !== 'ing' || it.type !== ingType) return false;
+    return !isReservedByOther(self, intent => intent.sourceKey === key);
+  });
+  if (fromBench) {
+    return { target: fromBench, sourceKey: tileKey(fromBench.gx, fromBench.gy) };
+  }
+  const fromCrate = findReachableTarget(self, INGREDIENTS[ingType].tileChar);
+  return fromCrate ? { target: fromCrate, sourceKey: null } : null;
 }
 
 export function computeBotInput(p, dt) {
   const input = { dx: 0, dy: 0, interact: false, interactJust: false, dashJust: false };
   if (Game.orders.length === 0) return input;
+
+  const profile = BOT_DIFFICULTIES[App.botLevel] || BOT_DIFFICULTIES.mid;
+
+  // Pausa natural de leitura/decisão após interações (varia conforme Estagiário / Pleno / Sênior)
+  if (p.botPauseTimer > 0) {
+    p.botPauseTimer -= dt;
+    return input;
+  }
 
   p.botThinkCd -= dt;
 
@@ -28,6 +123,7 @@ export function computeBotInput(p, dt) {
   }
   if (p.botStuckTimer > 0.75) {
     p.botTarget = null;
+    p.botIntent = null;
     p.botPath = [];
     p.botThinkCd = 0;
     p.botStuckTimer = 0;
@@ -44,108 +140,219 @@ export function computeBotInput(p, dt) {
     activeRecipeIds.has(p.holding.recipeId);
 
   if ((!p.botTarget || p.botThinkCd <= 0) && !keepDeliveryTarget) {
-    p.botThinkCd = 0.55 + Math.random() * 0.25;
+    p.botThinkCd = profile.thinkCd + Math.random() * 0.25;
     let nextTarget = null;
+    let nextIntent = null;
 
-    // 1) Segurando Pasta Cheia pronta -> Entregar direto no Balcão D!
+    // Bots Estagiário/Pleno levam alguns segundos para perceber pedidos recém-chegados (dando protagonismo ao humano)
+    const visibleOrders =
+      profile.orderReactDelay > 0
+        ? Game.orders.filter(o => o.maxTime - o.timeLeft >= profile.orderReactDelay)
+        : Game.orders;
+
+    const { demand, covered, urgentOrders, partialAssignments } = buildRecipeDemandSnapshot(p, visibleOrders);
+
+    // 1) Segurando Pasta Cheia pronta -> Entregar direto no Balcão D (ou lixo só se pedido já expirou)
     if (p.holding && p.holding.kind === 'deliveredFolder') {
       const wanted = activeRecipeIds.has(p.holding.recipeId);
       nextTarget = findReachableTarget(p, wanted ? 'D' : 'X');
+      nextIntent = wanted ? { kind: 'deliverOrder', recipeId: p.holding.recipeId } : { kind: 'trash' };
     }
-    // 2) Segurando Ingrediente -> Levar ao PC que precisa dele ou a um PC livre!
+    // 2) Segurando Ingrediente -> Completar PC, iniciar pedido descoberto ou guardar em bancada para reuso!
     else if (p.holding && p.holding.kind === 'ing') {
       const ingType = p.holding.type;
 
-      // 2a) PC em andamento cuja receita-alvo ativa precisa desse ingrediente
+      // 2a) PC incompleto cujo plano precisa desse ingrediente (e ninguém já está levando o mesmo!)
       nextTarget = findReachableTarget(p, 'P', (gx, gy) => {
-        const job = Game.tileItems[tileKey(gx, gy)];
+        const key = tileKey(gx, gy);
+        const job = Game.tileItems[key];
         if (!job || job.kind !== 'pcJob' || job.ready) return false;
         if (!canAddIngredientToPC(job, ingType)) return false;
-        // Confirma que a combinação resultante serve para algum pedido ativo
+        if (isIngredientInFlightForPC(p, key, ingType)) return false;
+
+        const assignedRecipeId = partialAssignments.get(key);
+        if (assignedRecipeId) {
+          return getRecipeById(assignedRecipeId).reqs.includes(ingType);
+        }
+        // Permite evoluir uma receita compilando se o resultado atender um pedido descoberto
         const nextItems = [...job.items, ingType];
-        return Game.orders.some(o => {
+        return urgentOrders.some(o => {
           const r = getRecipeById(o.recipeId);
-          return nextItems.every(it => r.reqs.includes(it));
+          return (covered[o.recipeId] || 0) < (demand[o.recipeId] || 0) && nextItems.every(it => r.reqs.includes(it));
         });
       });
 
-      // 2b) Se nenhum PC em andamento precisa, coloca em um PC vazio (se o item serve pra algum pedido ativo)
+      if (nextTarget) {
+        nextIntent = { kind: 'deliverToPC', pcKey: tileKey(nextTarget.gx, nextTarget.gy), ingType };
+      }
+
+      // 2b) Se nenhum PC em andamento precisa, coloca em um PC vazio APENAS para pedidos ainda descobertos
       if (!nextTarget) {
-        const usefulForAny = Game.orders.some(o => getRecipeById(o.recipeId).reqs.includes(ingType));
-        if (usefulForAny) {
-          nextTarget = findReachableTarget(p, 'P', (gx, gy) => !Game.tileItems[tileKey(gx, gy)]);
+        const uncoveredOrder = urgentOrders.find(
+          o => (covered[o.recipeId] || 0) < (demand[o.recipeId] || 0) && getRecipeById(o.recipeId).reqs.includes(ingType)
+        );
+        if (uncoveredOrder) {
+          nextTarget = findReachableTarget(p, 'P', (gx, gy) => {
+            const key = tileKey(gx, gy);
+            return !Game.tileItems[key] && !isReservedByOther(p, intent => intent.pcKey === key);
+          });
+          if (nextTarget) {
+            nextIntent = {
+              kind: 'deliverToPC',
+              pcKey: tileKey(nextTarget.gx, nextTarget.gy),
+              ingType,
+              recipeId: uncoveredOrder.recipeId
+            };
+          }
         }
       }
 
-      // 2c) Se todos PCs ocupados ou item não serve mais, joga na lixeira X
+      // 2c) Item ainda serve para algum pedido ativo, mas PCs ocupados ou demanda já coberta ->
+      //     Reaproveita deixando em uma bancada livre (T) em vez de jogar fora!
       if (!nextTarget) {
-        nextTarget = findReachableTarget(p, 'X');
+        const usefulForAny = Game.orders.some(o => getRecipeById(o.recipeId).reqs.includes(ingType));
+        if (usefulForAny) {
+          const sameOnBenches = Object.entries(Game.tileItems).filter(([k, it]) => {
+            const [gx, gy] = k.split(',').map(Number);
+            return tileAt(gx, gy) === 'T' && it && it.kind === 'ing' && it.type === ingType;
+          }).length;
+
+          if (sameOnBenches < 2) {
+            nextTarget = findReachableTarget(p, 'T', (gx, gy) => {
+              const key = tileKey(gx, gy);
+              return !Game.tileItems[key] && !isReservedByOther(p, intent => intent.benchKey === key);
+            });
+            if (nextTarget) {
+              nextIntent = { kind: 'stashBench', benchKey: tileKey(nextTarget.gx, nextTarget.gy), ingType };
+            }
+          }
+
+          // Se já tem reserva suficiente nas bancadas, pega café (se perfil permitir) ou aguarda sem jogar fora
+          if (!nextTarget && profile.usesCoffee && p.coffeeTimer <= 0) {
+            nextTarget = findReachableTarget(p, 'C');
+            if (nextTarget) nextIntent = { kind: 'coffee' };
+          }
+        } else {
+          // Nenhum pedido ativo usa esse ingrediente -> aí sim descarta em X
+          nextTarget = findReachableTarget(p, 'X');
+          if (nextTarget) nextIntent = { kind: 'trash' };
+        }
       }
     }
-    // 3) Mãos vazias -> Pegar Pasta Cheia pronta ou buscar próximo ingrediente!
+    // 3) Mãos vazias -> Coordenar retirada de prontos, completar PCs ou iniciar pedidos descobertos
     else {
-      // 3a) PRIORIDADE MÁXIMA: Alguma Pasta Cheia pronta em um PC ou Mesa?
+      // 3a) PRIORIDADE MÁXIMA: Pasta Cheia pronta em PC ou Mesa que ainda não foi reservada por outro bot
       nextTarget =
         findReachableTarget(p, 'P', (gx, gy) => {
-          const job = Game.tileItems[tileKey(gx, gy)];
-          return job && job.kind === 'pcJob' && job.ready && activeRecipeIds.has(job.recipeId);
+          const key = tileKey(gx, gy);
+          const job = Game.tileItems[key];
+          if (!job || job.kind !== 'pcJob' || !job.ready || !activeRecipeIds.has(job.recipeId)) return false;
+          return !isReservedByOther(p, intent => intent.kind === 'pickupReady' && intent.tileKey === key);
         }) ||
         findReachableTarget(p, 'T', (gx, gy) => {
-          const it = Game.tileItems[tileKey(gx, gy)];
-          return it && it.kind === 'deliveredFolder' && activeRecipeIds.has(it.recipeId);
+          const key = tileKey(gx, gy);
+          const it = Game.tileItems[key];
+          if (!it || it.kind !== 'deliveredFolder' || !activeRecipeIds.has(it.recipeId)) return false;
+          return !isReservedByOther(p, intent => intent.kind === 'pickupReady' && intent.tileKey === key);
         });
 
-      // 3b) Existe um PC incompleto (esperando itens) para completar um pedido ativo?
+      if (nextTarget) {
+        nextIntent = { kind: 'pickupReady', tileKey: tileKey(nextTarget.gx, nextTarget.gy) };
+      }
+
+      // 3b) Completar PCs incompletos escolhendo um ingrediente faltante que NINGUÉM ainda está buscando/trazendo!
       if (!nextTarget) {
-        let neededType = null;
-        for (const [, item] of Object.entries(Game.tileItems)) {
-          if (!item || item.kind !== 'pcJob' || item.ready || item.recipeId) continue;
-          const matchOrder = Game.orders.find(o => {
-            const r = getRecipeById(o.recipeId);
-            return item.items.every(it => r.reqs.includes(it));
-          });
-          if (matchOrder) {
-            const r = getRecipeById(matchOrder.recipeId);
-            const missing = r.reqs.find(req => !item.items.includes(req));
-            if (missing) {
-              neededType = missing;
+        for (const [pcKey, recipeId] of partialAssignments.entries()) {
+          const job = Game.tileItems[pcKey];
+          if (!job || job.kind !== 'pcJob' || job.ready || job.recipeId) continue;
+          const rec = getRecipeById(recipeId);
+          const missing = rec.reqs.find(
+            req => !job.items.includes(req) && !isIngredientInFlightForPC(p, pcKey, req)
+          );
+          if (missing) {
+            const src = findIngredientSource(p, missing);
+            if (src) {
+              nextTarget = src.target;
+              nextIntent = { kind: 'fetchForPC', pcKey, ingType: missing, sourceKey: src.sourceKey };
               break;
             }
           }
         }
-        if (neededType) {
-          nextTarget = findReachableTarget(p, INGREDIENTS[neededType].tileChar);
-        }
       }
 
-      // 3c) Se há PC livre, iniciar um pedido ativo que ainda não está sendo compilado
+      // 3c) Se há PC livre e pedido ainda NÃO coberto, iniciar esse pedido (evitando duplicar o mesmo pedido!)
       if (!nextTarget) {
-        const hasFreePC =
-          Object.keys(Game.tileItems).filter(k => {
-            const [gx, gy] = k.split(',').map(Number);
-            return tileAt(gx, gy) === 'P';
-          }).length < 6;
+        const occupiedPCs = Object.keys(Game.tileItems).filter(k => {
+          const [gx, gy] = k.split(',').map(Number);
+          return tileAt(gx, gy) === 'P';
+        }).length;
+        const startingCount = Game.players.filter(
+          other => other !== p && other.isBot && other.botIntent && other.botIntent.kind === 'startOrder'
+        ).length;
 
-        if (hasFreePC) {
-          const order = pickOrderForBot(p);
-          if (order) {
-            const rec = getRecipeById(order.recipeId);
-            const firstIng = rec.reqs[0];
-            nextTarget = findReachableTarget(p, INGREDIENTS[firstIng].tileChar);
+        if (occupiedPCs + startingCount < 6) {
+          const uncoveredOrder = urgentOrders.find(
+            o => (covered[o.recipeId] || 0) < (demand[o.recipeId] || 0)
+          );
+          if (uncoveredOrder) {
+            const rec = getRecipeById(uncoveredOrder.recipeId);
+            // Prefere começar por um ingrediente já disponível em bancada (reuso!), senão o primeiro da receita
+            const reusableIng = rec.reqs.find(req =>
+              Object.entries(Game.tileItems).some(([k, it]) => {
+                const [gx, gy] = k.split(',').map(Number);
+                return (
+                  tileAt(gx, gy) === 'T' &&
+                  it &&
+                  it.kind === 'ing' &&
+                  it.type === req &&
+                  !isReservedByOther(p, intent => intent.sourceKey === k)
+                );
+              })
+            );
+            const chosenIng = reusableIng || rec.reqs[0];
+            const src = findIngredientSource(p, chosenIng);
+            if (src) {
+              nextTarget = src.target;
+              nextIntent = {
+                kind: 'startOrder',
+                recipeId: uncoveredOrder.recipeId,
+                ingType: chosenIng,
+                sourceKey: src.sourceKey
+              };
+            }
           }
         }
       }
 
-      // 3d) Todos PCs ocupados compilando -> pega café para sair da frente dos PCs!
-      if (!nextTarget && p.coffeeTimer <= 0) {
+      // 3d) Limpeza inteligente: se algum PC ficou travado com pedido já expirado/obsoleto, libera o PC!
+      if (!nextTarget && profile.cleansDeadPC) {
+        nextTarget = findReachableTarget(p, 'P', (gx, gy) => {
+          const key = tileKey(gx, gy);
+          const item = Game.tileItems[key];
+          if (!item) return false;
+          if (isReservedByOther(p, intent => intent.kind === 'cleanPC' && intent.tileKey === key)) return false;
+          if (item.kind === 'deliveredFolder') return !activeRecipeIds.has(item.recipeId);
+          if (item.kind === 'pcJob') {
+            if (item.ready) return !activeRecipeIds.has(item.recipeId);
+            if (!item.recipeId) return !partialAssignments.has(key);
+          }
+          return false;
+        });
+        if (nextTarget) {
+          nextIntent = { kind: 'cleanPC', tileKey: tileKey(nextTarget.gx, nextTarget.gy) };
+        }
+      }
+
+      // 3e) Sem tarefas pendentes -> Sênior pega café para ficar em modo turbo!
+      if (!nextTarget && profile.usesCoffee && p.coffeeTimer <= 0) {
         nextTarget = findReachableTarget(p, 'C');
+        if (nextTarget) nextIntent = { kind: 'coffee' };
       }
     }
 
-    if (nextTarget) {
-      p.botTarget = nextTarget;
-      p.botPath = nextTarget.path || [];
-    }
+    p.botTarget = nextTarget;
+    p.botIntent = nextIntent;
+    p.botPath = nextTarget ? nextTarget.path || [] : [];
   }
 
   // Segue o caminho BFS passo a passo até encostar no alvo
@@ -178,8 +385,10 @@ export function computeBotInput(p, dt) {
       if (facing.gx === p.botTarget.gx && facing.gy === p.botTarget.gy) {
         input.interactJust = true;
         p.botTarget = null;
+        p.botIntent = null;
         p.botPath = [];
-        p.botThinkCd = 0.15;
+        p.botThinkCd = 0.12;
+        p.botPauseTimer = profile.pauseMin + Math.random() * (profile.pauseMax - profile.pauseMin);
         return input;
       }
     }

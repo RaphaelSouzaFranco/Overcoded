@@ -49,6 +49,14 @@ export function updateLevelButtons() {
   document.getElementById('selectedSprintMeta').textContent = `Metas: ${g[0]} / ${g[1]} / ${g[2]} pts`;
 }
 
+export function updateBotLevelButtons() {
+  document.querySelectorAll('.bot-level-btn').forEach(btn => {
+    const active = btn.dataset.botLevel === App.botLevel;
+    btn.classList.toggle('btn-emerald', active);
+    btn.classList.toggle('btn-slate', !active);
+  });
+}
+
 export function populateRecipesModal() {
   const grid = document.getElementById('recipesCatalogGrid');
   grid.innerHTML = RECIPES.map(r => {

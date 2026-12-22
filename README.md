@@ -107,18 +107,17 @@ Recursos extras na barra inferior da gameplay: catálogo de receitas em tempo re
 
 ## Inteligência Artificial dos Bots
 
-A IA dos bots está isolada em `src/ai/` e combina **busca em largura (BFS)** com uma máquina de prioridades cooperativas:
+A IA dos bots está isolada em `src/ai/` e combina **busca em largura (BFS)** com **coordenação de squad** (reserva de intenções `botIntent`, contabilização real de demanda por receita e reaproveitamento em bancadas `T` antes de descartar na lixeira `X`):
 
 1. **Pathfinding em grid (`pathfinding.js`):** calcula o menor caminho caminhável até um tile adjacente à estação alvo, aplicando uma **penalidade de ocupação (`+4`)** em tiles ocupados ou mirados por outros devs para espalhar o time pelos balcões e PCs.
-2. **Hierarquia de decisão (`botController.js`):**
-   - **Segurando Pasta Cheia:** entrega no balcão `D` (ou descarta em `X` se o pedido já expirou), mantendo o alvo fixo durante o trajeto para evitar oscilação.
-   - **Segurando Ingrediente:** busca um PC incompleto que precise daquele item para um pedido ativo; se não houver, coloca em um PC vazio (se útil); caso contrário, descarta em `X`.
-   - **Mãos vazias:**
-     1. Prioridade máxima: retirar **Pasta Cheia pronta** em um PC ou bancada.
-     2. Completar um PC incompleto buscando o ingrediente que falta.
-     3. Iniciar um pedido ativo se houver PC livre (`< 6` PCs ocupados).
-     4. Se todos os PCs estiverem ocupados compilando, tomar café (`C`) para desobstruir o espaço e ganhar velocidade.
-3. **Recuperação anti-travamento (anti-stuck):** monitora o deslocamento real; se o bot ficar preso por mais de `0,75s` (ex.: esbarrão entre 10 devs), descarta a rota atual e recalcula imediatamente.
+2. **Coordenação cooperativa (`botController.js`):**
+   - **Sem efeito manada:** bots reservam tarefas (`pickupReady`, `fetchForPC`, `deliverToPC`, `startOrder`) para evitar que vários colegas corram atrás do mesmo ingrediente ou da mesma Pasta Cheia.
+   - **Reaproveitamento:** ingredientes úteis são apoiados em bancadas (`T`) quando os PCs estão ocupados e reaproveitados antes de buscar nas caixas; a lixeira (`X`) só é usada para itens sem demanda ativa.
+3. **Níveis selecionáveis no Lobby (`BOT_DIFFICULTIES`):** todos mantêm a lógica inteligente (sem jogar itens úteis fora), variando ritmo e agilidade:
+   - **🌱 Estagiário (`ESTAG`):** `48%` da velocidade humana, pausa de `1,8–2,7s` após cada ação, reage a pedidos após `8s` e não usa Café Turbo.
+   - **⚙️ Pleno (`PLENO` — padrão):** `68%` da velocidade humana, pausa de `0,85–1,4s`, reage após `3,5s`, limpa PCs obsoletos e não usa Café Turbo.
+   - **🚀 Sênior (`SÊNIOR`):** `96%` da velocidade humana, reação imediata (`0,12–0,22s`), usa Café Turbo e limpa PCs obsoletos.
+4. **Recuperação anti-travamento (anti-stuck):** monitora o deslocamento real; se o bot ficar preso por mais de `0,75s`, descarta a rota atual e recalcula imediatamente.
 
 ---
 

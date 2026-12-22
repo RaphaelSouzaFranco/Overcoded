@@ -13,7 +13,12 @@ import {
 } from '../network/peerManager.js';
 import { startSprintMatch, finishSprint } from '../game/matchManager.js';
 import { showToast, copyTextSafe } from './notifications.js';
-import { refreshLobbyRoster, updateLevelButtons, populateRecipesModal } from './lobby.js';
+import {
+  refreshLobbyRoster,
+  updateLevelButtons,
+  updateBotLevelButtons,
+  populateRecipesModal
+} from './lobby.js';
 import { returnToLobby } from './screens.js';
 
 export function bindUIEvents() {
@@ -118,6 +123,17 @@ export function bindUIEvents() {
   });
   document.getElementById('btnJoinRoom').addEventListener('click', joinOnlineRoom);
 
+  // Seleção de Nível dos Bots (Estagiário / Pleno / Sênior)
+  document.querySelectorAll('.bot-level-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (App.mode === 'guest') return;
+      App.botLevel = btn.dataset.botLevel || 'mid';
+      updateBotLevelButtons();
+      refreshLobbyRoster();
+      broadcastLobbyState();
+    });
+  });
+
   // Seleção de Nível (Sprint)
   document.querySelectorAll('.level-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -188,5 +204,6 @@ export function bindUIEvents() {
   window.addEventListener('resize', resizeCanvas);
   updateStyleLabel();
   updateLevelButtons();
+  updateBotLevelButtons();
   refreshLobbyRoster();
 }

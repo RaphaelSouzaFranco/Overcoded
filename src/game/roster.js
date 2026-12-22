@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, DEV_STYLES, BOT_NAMES } from '../config/constants.js';
+import { MAX_PLAYERS, DEV_STYLES, BOT_NAMES, BOT_DIFFICULTIES } from '../config/constants.js';
 import { App } from '../state/appState.js';
 
 export function buildRoster() {
@@ -36,6 +36,7 @@ export function buildRoster() {
   const desiredBots =
     App.mode === 'host' ? App.hostBotCount : App.mode === 'local' ? App.botCount : 0;
 
+  const botTag = (BOT_DIFFICULTIES[App.botLevel] || BOT_DIFFICULTIES.mid).tag;
   let bIdx = 0;
   while (list.length < MAX_PLAYERS && bIdx < desiredBots) {
     list.push({
@@ -43,7 +44,7 @@ export function buildRoster() {
       name: BOT_NAMES[bIdx % BOT_NAMES.length],
       style: (list.length + 1) % DEV_STYLES.length,
       isBot: true,
-      tag: 'BOT'
+      tag: botTag
     });
     bIdx++;
   }

@@ -1,4 +1,4 @@
-import { GRID_W, GRID_H, TILE } from '../config/constants.js';
+import { GRID_W, GRID_H, TILE, BOT_DIFFICULTIES } from '../config/constants.js';
 import { LEVELS } from '../config/recipes.js';
 import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
@@ -260,7 +260,8 @@ export function stepSimulation(dt) {
       spawnParticles(p.x, p.y + 8, '#e2e8f0', 6, 30);
     }
 
-    const baseSpeed = 98;
+    const botProfile = p.isBot ? BOT_DIFFICULTIES[App.botLevel] || BOT_DIFFICULTIES.mid : null;
+    const baseSpeed = 98 * (botProfile ? botProfile.speedMult : 1);
     const speed = baseSpeed * (p.coffeeTimer > 0 ? 1.38 : 1) * (p.dashTimer > 0 ? 2.35 : 1);
     const mx = inp.dx * speed * dt;
     const my = inp.dy * speed * dt;

@@ -7,6 +7,7 @@ export const App = {
   localP2: false,
   botCount: 2,
   hostBotCount: 0,
+  botLevel: 'mid', // 'intern' | 'mid' | 'senior'
   // Multiplayer PeerJS
   peer: null,
   roomCode: '',

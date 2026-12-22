@@ -31,6 +31,46 @@ export const BOT_NAMES = [
   'Caio A. IA'
 ];
 
+// Perfis de ritmo dos Bots (todos mantêm lógica cooperativa, variando agilidade e reação)
+export const BOT_DIFFICULTIES = {
+  intern: {
+    id: 'intern',
+    label: 'Estagiário',
+    tag: 'ESTAG',
+    speedMult: 0.48,
+    pauseMin: 1.8,
+    pauseMax: 2.7,
+    thinkCd: 1.0,
+    orderReactDelay: 8.0,
+    usesCoffee: false,
+    cleansDeadPC: false
+  },
+  mid: {
+    id: 'mid',
+    label: 'Pleno',
+    tag: 'PLENO',
+    speedMult: 0.68,
+    pauseMin: 0.85,
+    pauseMax: 1.4,
+    thinkCd: 0.65,
+    orderReactDelay: 3.5,
+    usesCoffee: false,
+    cleansDeadPC: true
+  },
+  senior: {
+    id: 'senior',
+    label: 'Sênior',
+    tag: 'SÊNIOR',
+    speedMult: 0.96,
+    pauseMin: 0.12,
+    pauseMax: 0.22,
+    thinkCd: 0.4,
+    orderReactDelay: 0,
+    usesCoffee: true,
+    cleansDeadPC: true
+  }
+};
+
 export const CLIENT_COLORS = ['#60a5fa', '#f472b6', '#fbbf24', '#34d399', '#a78bfa', '#fb7185'];
 export const CLIENT_HAIRS = ['#1e293b', '#78350f', '#b45309', '#312e81', '#0f172a'];
 
