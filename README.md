@@ -114,9 +114,9 @@ A IA dos bots está isolada em `src/ai/` e combina **busca em largura (BFS)** co
    - **Sem efeito manada:** bots reservam tarefas (`pickupReady`, `fetchForPC`, `deliverToPC`, `startOrder`) para evitar que vários colegas corram atrás do mesmo ingrediente ou da mesma Pasta Cheia.
    - **Reaproveitamento:** ingredientes úteis são apoiados em bancadas (`T`) quando os PCs estão ocupados e reaproveitados antes de buscar nas caixas; a lixeira (`X`) só é usada para itens sem demanda ativa.
 3. **Níveis selecionáveis no Lobby (`BOT_DIFFICULTIES`):** todos mantêm a lógica inteligente (sem jogar itens úteis fora), variando ritmo e agilidade:
-   - **🌱 Estagiário (`ESTAG`):** `48%` da velocidade humana, pausa de `1,8–2,7s` após cada ação, reage a pedidos após `8s` e não usa Café Turbo.
-   - **⚙️ Pleno (`PLENO` — padrão):** `68%` da velocidade humana, pausa de `0,85–1,4s`, reage após `3,5s`, limpa PCs obsoletos e não usa Café Turbo.
-   - **🚀 Sênior (`SÊNIOR`):** `96%` da velocidade humana, reação imediata (`0,12–0,22s`), usa Café Turbo e limpa PCs obsoletos.
+   - **Estagiário (`ESTAG`):** `48%` da velocidade humana, pausa de `1,8–2,7s` após cada ação, reage a pedidos após `8s` e não usa Café Turbo.
+   - **Pleno (`PLENO` — padrão):** `68%` da velocidade humana, pausa de `0,85–1,4s`, reage após `3,5s`, limpa PCs obsoletos e não usa Café Turbo.
+   - **Sênior (`SÊNIOR`):** `96%` da velocidade humana, reação imediata (`0,12–0,22s`), usa Café Turbo e limpa PCs obsoletos.
 4. **Recuperação anti-travamento (anti-stuck):** monitora o deslocamento real; se o bot ficar preso por mais de `0,75s`, descarta a rota atual e recalcula imediatamente.
 
 ---
