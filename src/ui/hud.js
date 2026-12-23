@@ -24,7 +24,7 @@ export function updatePauseOverlay() {
 
   if (ov) ov.classList.toggle('hidden', !paused);
   if (btnPause) {
-    btnPause.textContent = paused ? '▶ Retomar' : '⏸ Pausar';
+    btnPause.textContent = paused ? 'Retomar' : 'Pausar';
     btnPause.classList.toggle('btn-emerald', paused);
     btnPause.classList.toggle('btn-slate', !paused);
   }

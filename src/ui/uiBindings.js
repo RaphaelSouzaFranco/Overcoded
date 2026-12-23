@@ -214,11 +214,33 @@ export function bindUIEvents() {
   document.getElementById('btnRecipeModalGame').addEventListener('click', openRecipes);
   document.getElementById('btnCloseRecipes').addEventListener('click', closeRecipes);
 
-  // Atalhos globais de Pausa (ESC / P) e fechamento de modal (ESC)
+  // Modal de Tutorial
+  const openTutorial = () => document.getElementById('tutorialModal').classList.remove('hidden');
+  const closeTutorial = () => document.getElementById('tutorialModal').classList.add('hidden');
+  document.getElementById('btnToggleTutorialLobby').addEventListener('click', openTutorial);
+  document.getElementById('btnOpenTutorialInline').addEventListener('click', openTutorial);
+  document.getElementById('btnTutorialModalGame').addEventListener('click', openTutorial);
+  document.getElementById('btnCloseTutorial').addEventListener('click', closeTutorial);
+
+  // Fechar modais ao clicar no fundo escuro
+  document.getElementById('recipesModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeRecipes();
+  });
+  document.getElementById('tutorialModal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeTutorial();
+  });
+
+  // Atalhos globais de Pausa (ESC / P) e fechamento de modais (ESC)
   window.addEventListener('keydown', e => {
     if (e.repeat) return;
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+    const tutorialModal = document.getElementById('tutorialModal');
+    if (e.code === 'Escape' && tutorialModal && !tutorialModal.classList.contains('hidden')) {
+      closeTutorial();
+      return;
+    }
 
     const modal = document.getElementById('recipesModal');
     if (e.code === 'Escape' && modal && !modal.classList.contains('hidden')) {

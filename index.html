@@ -59,6 +59,9 @@
 
       <!-- Ações rápidas no topo -->
       <div class="flex flex-wrap items-center gap-2 z-10">
+        <button id="btnToggleTutorialLobby" class="btn-32 btn-amber px-3 py-2 text-xs sm:text-sm">
+          Tutorial
+        </button>
         <button id="btnToggleRecipesLobby" class="btn-32 btn-slate px-3 py-2 text-xs sm:text-sm">
           📖 Receitas
         </button>
@@ -220,32 +223,16 @@
           <div id="rosterGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
         </div>
 
-        <!-- Mini Guia Visual de Como Jogar -->
-        <div class="bg-slate-950/70 border border-emerald-500/30 rounded-xl p-3">
-          <div class="font-arcade text-xs text-emerald-300 mb-2">💡 FLUXO DE AUTOMAÇÃO (SUPER SIMPLES!)</div>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-[11px] text-slate-200">
-            <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-700">
-              <div class="font-arcade text-emerald-300 mb-0.5">1. PEGAR</div>
-              Pegue 🖱️ Mouse, ⌨️ Teclado, 📄 Arquivo, 📁 Pasta ou 🤖 IA nas estações.
-            </div>
-            <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-700">
-              <div class="font-arcade text-emerald-300 mb-0.5">2. BOTAR NO PC</div>
-              Coloque os itens da receita em qualquer 💻 PC — ele <strong>compila sozinho</strong>!
-            </div>
-            <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-700">
-              <div class="font-arcade text-emerald-300 mb-0.5">3. PASTA CHEIA</div>
-              Assim que terminar, pegue a <strong>📂 Pasta Cheia</strong> pronta no PC!
-            </div>
-            <div class="bg-slate-900/90 p-2 rounded-lg border border-slate-700">
-              <div class="font-arcade text-emerald-300 mb-0.5">4. ENTREGAR</div>
-              Leve ao balcão dos Clientes! O <strong>Chefe</strong> avalia cada entrega no balão!
-            </div>
+        <!-- Atalho compacto de Controles + Tutorial -->
+        <div class="bg-slate-950/70 border border-emerald-500/30 rounded-xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-100/85">
+          <div class="flex flex-wrap gap-x-3 gap-y-1">
+            <span><strong>P1:</strong> WASD + <kbd class="px-1 bg-slate-800 rounded">Espaço/E</kbd> + <kbd class="px-1 bg-slate-800 rounded">Shift</kbd></span>
+            <span><strong>Pausa:</strong> <kbd class="px-1 bg-slate-800 rounded">P</kbd>/<kbd class="px-1 bg-slate-800 rounded">ESC</kbd></span>
+            <span><strong>Tela Azul:</strong> segure <kbd class="px-1 bg-slate-800 rounded">E</kbd> ou clique 3x no PC</span>
           </div>
-          <div class="mt-2 pt-2 border-t border-slate-800 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-emerald-100/80">
-            <span>🎮 <strong>P1:</strong> WASD + <kbd class="px-1 bg-slate-800 rounded">Espaço/E</kbd> (Pegar/Colocar) + <kbd class="px-1 bg-slate-800 rounded">Shift</kbd> (Dash)</span>
-            <span>🎮 <strong>P2:</strong> Setas + <kbd class="px-1 bg-slate-800 rounded">Enter</kbd> + <kbd class="px-1 bg-slate-800 rounded">M</kbd> (Dash)</span>
-            <span>☕ <strong>Café:</strong> Turbo de velocidade!</span>
-          </div>
+          <button id="btnOpenTutorialInline" class="text-amber-300 hover:text-amber-200 underline font-arcade text-[11px] cursor-pointer">
+            Ver Tutorial completo →
+          </button>
         </div>
 
         <!-- Botão Iniciar Sprint -->
@@ -303,16 +290,17 @@
       <!-- Overlay de Pausa -->
       <div id="pauseOverlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-[2px] flex items-center justify-center z-30 p-4">
         <div class="panel-32 px-6 py-5 flex flex-col items-center gap-3 text-center max-w-xs w-full">
-          <div class="font-pixel text-lg sm:text-xl text-emerald-300">⏸ PAUSADO</div>
+          <div class="font-pixel text-lg sm:text-xl text-emerald-300">PAUSADO</div>
           <p id="pauseSubtext" class="text-xs text-slate-300">Pressione <kbd class="px-1.5 py-0.5 bg-slate-800 rounded font-arcade text-emerald-200">P</kbd> ou <kbd class="px-1.5 py-0.5 bg-slate-800 rounded font-arcade text-emerald-200">ESC</kbd> para continuar.</p>
-          <button id="btnResumeGame" class="btn-32 btn-emerald w-full py-2.5 text-xs sm:text-sm">▶ RETOMAR SPRINT</button>
+          <button id="btnResumeGame" class="btn-32 btn-emerald w-full py-2.5 text-xs sm:text-sm">RETOMAR SPRINT</button>
         </div>
       </div>
     </div>
 
     <!-- Barra de Botões FORA do Canvas (Centro Inferior) -->
     <div class="flex flex-wrap items-center justify-center gap-2 py-1">
-      <button id="btnPauseGame" class="btn-32 btn-slate px-3 py-2 text-xs">⏸ Pausar</button>
+      <button id="btnPauseGame" class="btn-32 btn-slate px-3 py-2 text-xs">Pausar</button>
+      <button id="btnTutorialModalGame" class="btn-32 btn-slate px-3 py-2 text-xs">Tutorial</button>
       <button id="btnRecipeModalGame" class="btn-32 btn-slate px-3 py-2 text-xs">📖 Receitas</button>
       <button id="btnToggleSoundGame" class="btn-32 btn-slate px-3 py-2 text-xs">🔊 SFX</button>
       <button id="btnToggleMusicGame" class="btn-32 btn-slate px-3 py-2 text-xs">🎵 BGM: ON</button>
@@ -417,6 +405,71 @@
         <button id="btnReplaySprint" class="btn-32 btn-emerald px-5 py-3 text-sm">🔄 Jogar Novamente</button>
         <button id="btnNextSprint" class="btn-32 btn-amber px-5 py-3 text-sm">⏭️ Próxima Sprint</button>
         <button id="btnResultsLobby" class="btn-32 btn-slate px-5 py-3 text-sm">🏠 Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL DE TUTORIAL (COMO JOGAR + TELA AZUL + CONTROLES)    -->
+  <!-- ========================================================= -->
+  <div id="tutorialModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="panel-32 max-w-2xl w-full p-5 max-h-[88vh] overflow-y-auto flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-emerald-500/30 pb-3">
+        <h3 class="font-arcade text-base sm:text-lg text-emerald-300">TUTORIAL — COMO JOGAR</h3>
+        <button id="btnCloseTutorial" class="btn-32 btn-rose px-3 py-1 text-xs">✕</button>
+      </div>
+
+      <!-- Fluxo Principal -->
+      <div>
+        <div class="font-arcade text-xs text-emerald-300 mb-2">FLUXO DE AUTOMAÇÃO</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-200">
+          <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">
+            <div class="font-arcade text-emerald-300 mb-1">1. PEGAR INGREDIENTES</div>
+            Colete Mouse, Teclado, Arquivo, Pasta ou IA nas caixas do escritório.
+          </div>
+          <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">
+            <div class="font-arcade text-emerald-300 mb-1">2. BOTAR NO PC</div>
+            Coloque os itens da receita em qualquer PC — ele <strong>compila sozinho</strong> automaticamente!
+          </div>
+          <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">
+            <div class="font-arcade text-emerald-300 mb-1">3. PEGAR A PASTA CHEIA</div>
+            Quando a barra verde encher, pegue a <strong>Pasta Cheia</strong> pronta em cima do PC.
+          </div>
+          <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700">
+            <div class="font-arcade text-emerald-300 mb-1">4. ENTREGAR AO CLIENTE</div>
+            Leve ao balcão verde superior antes do timeout! O <strong>Chefe</strong> avalia cada entrega no balão.
+          </div>
+        </div>
+      </div>
+
+      <!-- Eventos e Estações Especiais -->
+      <div>
+        <div class="font-arcade text-xs text-sky-300 mb-2">EVENTOS &amp; ESTAÇÕES ESPECIAIS</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-200">
+          <div class="bg-blue-950/50 p-3 rounded-xl border-2 border-sky-400/60">
+            <div class="font-arcade text-sky-300 mb-1">TELA AZUL (BSOD) NO PC</div>
+            Durante a Sprint, um PC pode travar com <strong>Tela Azul</strong>, pausando a compilação (sem perder seus itens). Para dar <strong>reboot</strong>, fique de frente para o PC e <strong>segure</strong> a tecla de ação (~1,5s) ou <strong>clique 3 vezes</strong> — funciona mesmo segurando um item na mão!
+          </div>
+          <div class="bg-slate-900/90 p-3 rounded-xl border border-slate-700 flex flex-col gap-2">
+            <div>
+              <span class="font-arcade text-amber-300">MÁQUINA DE CAFÉ:</span> dá turbo de velocidade por 6,5s.
+            </div>
+            <div>
+              <span class="font-arcade text-rose-300">LIXEIRA (rm -rf):</span> descarta itens indesejados.
+            </div>
+            <div>
+              <span class="font-arcade text-rose-300">PICO DE DEPLOY (Sprint 3):</span> no último minuto os pedidos aceleram!
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controles -->
+      <div class="bg-slate-950/75 border border-emerald-500/30 rounded-xl p-3 text-xs text-emerald-100/90 flex flex-col gap-1.5">
+        <div class="font-arcade text-emerald-300 mb-0.5">CONTROLES</div>
+        <div><strong>Jogador 1:</strong> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">WASD</kbd> mover • <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">Espaço / E / F</kbd> pegar, colocar ou dar reboot • <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">Shift</kbd> dash</div>
+        <div><strong>Jogador 2 (local):</strong> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">Setas</kbd> mover • <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">Enter</kbd> ação/reboot • <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">M</kbd> dash</div>
+        <div><strong>Pausa:</strong> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">P</kbd> ou <kbd class="px-1.5 py-0.5 bg-slate-800 rounded">ESC</kbd> (ou botão <strong>Pausar</strong>)</div>
       </div>
     </div>
   </div>
