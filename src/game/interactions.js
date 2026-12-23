@@ -111,8 +111,25 @@ export function handlePlayerInteract(p) {
     return;
   }
 
-  // 5) PC de Desenvolvimento (Compila SOZINHO automaticamente!)
+  // 5) PC de Desenvolvimento (Compila SOZINHO automaticamente — ou pede Reboot em Tela Azul!)
   if (t === 'P') {
+    // Se o PC está com Tela Azul (BSOD), clicar dá boost no reboot mesmo com item na mão!
+    const bsod = Game.bsodPCs[key];
+    if (bsod) {
+      bsod.progress = Math.min(1, (bsod.progress || 0) + 0.34);
+      queueSfx('type');
+      spawnParticles(tx, ty - 4, '#38bdf8', 6, 30);
+      if (bsod.progress >= 1) {
+        delete Game.bsodPCs[key];
+        queueSfx('compiled');
+        spawnParticles(tx, ty, '#10e59b', 14, 48);
+        addFloatingText(tx, ty - 14, '✅ REBOOT OK!', '#10e59b');
+      } else {
+        addFloatingText(tx, ty - 14, '🔧 Reboot...', '#38bdf8');
+      }
+      return;
+    }
+
     // Caso A: Mãos vazias
     if (!p.holding) {
       if (!onTile) return;

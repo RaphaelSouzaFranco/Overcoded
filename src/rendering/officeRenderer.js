@@ -44,25 +44,47 @@ export function drawOfficeMap(globalTime) {
         px(x + 2, y + 3, TILE - 4, TILE - 10, '#e2e8f0');
         px(x + 2, y + 22, TILE - 4, 6, '#64748b');
       } else if (t === 'P') {
-        // PC de Desenvolvimento (Estação de Código Automática!)
+        // PC de Desenvolvimento (Estação de Código Automática ou Tela Azul BSOD!)
+        const key = tileKey(gx, gy);
+        const bsod = Game.bsodPCs[key];
         px(x, y, TILE, TILE, '#1e293b');
-        px(x + 1, y + 2, TILE - 2, TILE - 6, '#475569');
-        px(x + 2, y + 3, TILE - 4, TILE - 10, '#64748b');
-        // Monitor 32-bit com código vivo!
-        const it = Game.tileItems[tileKey(gx, gy)];
-        const active = it && it.kind === 'pcJob' && it.recipeId && !it.ready;
-        const ready = it && it.kind === 'pcJob' && it.ready;
+        px(x + 1, y + 2, TILE - 2, TILE - 6, bsod ? '#1e3a8a' : '#475569');
+        px(x + 2, y + 3, TILE - 4, TILE - 10, bsod ? '#1d4ed8' : '#64748b');
+        // Monitor 32-bit
+        const it = Game.tileItems[key];
+        const active = !bsod && it && it.kind === 'pcJob' && it.recipeId && !it.ready;
+        const ready = !bsod && it && it.kind === 'pcJob' && it.ready;
         px(x + 5, y + 2, 22, 15, '#090d16');
-        px(x + 7, y + 4, 18, 11, ready ? '#065f46' : active ? '#022c22' : '#0f172a');
-        // Linhas de código rolando na tela
-        const scroll = Math.floor(globalTime * (active ? 16 : 3) + gx * 3);
-        for (let l = 0; l < 3; l++) {
-          const lw = 6 + ((scroll + l * 5) % 9);
-          px(x + 9, y + 6 + l * 3, lw, 1.5, ready ? '#a7f3d0' : active ? '#10e59b' : '#38bdf8');
+        if (bsod) {
+          // Tela Azul clássica piscando com carinha :( e linhas de erro!
+          const blink = Math.floor(globalTime * 6) % 2 === 0;
+          px(x + 7, y + 4, 18, 11, blink ? '#2563eb' : '#1d4ed8');
+          // Carinha triste ":(" em pixel art branca
+          px(x + 9, y + 6, 1.5, 1.5, '#ffffff');
+          px(x + 9, y + 9, 1.5, 1.5, '#ffffff');
+          px(x + 12, y + 6, 1.5, 4.5, '#ffffff');
+          px(x + 13, y + 5, 1.5, 1.5, '#ffffff');
+          px(x + 13, y + 10, 1.5, 1.5, '#ffffff');
+          // Linhas de stack trace
+          px(x + 17, y + 6, 6, 1.5, '#bfdbfe');
+          px(x + 17, y + 9, 5, 1.5, '#93c5fd');
+          px(x + 17, y + 12, 7, 1.5, '#ffffff');
+          // Borda de alerta azul/vermelha pulsante
+          ctx.strokeStyle = blink ? '#38bdf8' : '#fb7185';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+        } else {
+          px(x + 7, y + 4, 18, 11, ready ? '#065f46' : active ? '#022c22' : '#0f172a');
+          // Linhas de código rolando na tela
+          const scroll = Math.floor(globalTime * (active ? 16 : 3) + gx * 3);
+          for (let l = 0; l < 3; l++) {
+            const lw = 6 + ((scroll + l * 5) % 9);
+            px(x + 9, y + 6 + l * 3, lw, 1.5, ready ? '#a7f3d0' : active ? '#10e59b' : '#38bdf8');
+          }
         }
         // Tecladinho da estação
         px(x + 8, y + 19, 16, 4, '#0f172a');
-        px(x + 9, y + 20, 14, 2, '#cbd5e1');
+        px(x + 9, y + 20, 14, 2, bsod ? '#93c5fd' : '#cbd5e1');
       } else if (t === 'C') {
         // Máquina de Café (Turbo!)
         px(x, y, TILE, TILE, '#1e293b');
@@ -166,7 +188,7 @@ export function drawTileItemsAndProgress(globalTime) {
     const cy = gy * TILE + 14;
     drawItemSprite(item, cx, cy, 0.95, globalTime);
 
-    if (tileAt(gx, gy) === 'P' && item.kind === 'pcJob') {
+    if (tileAt(gx, gy) === 'P' && item.kind === 'pcJob' && !Game.bsodPCs[key]) {
       if (item.ready && item.recipeId) {
         const rec = getRecipeById(item.recipeId);
         ctx.font = 'bold 6px "Silkscreen", monospace';
@@ -180,6 +202,23 @@ export function drawTileItemsAndProgress(globalTime) {
         px(gx * TILE + 3, gy * TILE - 5, 26, 6, '#04130f');
         px(gx * TILE + 4, gy * TILE - 4, Math.round(24 * pct), 4, '#10e59b');
       }
+    }
+  });
+
+  // Indicadores de Tela Azul (BSOD!) e barra de progresso de Reboot sobre os PCs afetados
+  Object.entries(Game.bsodPCs).forEach(([key, bsod]) => {
+    const [gx, gy] = key.split(',').map(Number);
+    const pct = Math.max(0, Math.min(1, bsod.progress || 0));
+    if (pct > 0) {
+      px(gx * TILE + 3, gy * TILE - 6, 26, 6, '#04130f');
+      px(gx * TILE + 4, gy * TILE - 5, Math.round(24 * pct), 4, '#38bdf8');
+    } else {
+      const blink = Math.floor(globalTime * 5) % 2 === 0;
+      px(gx * TILE + 2, gy * TILE - 8, 28, 8, blink ? '#1d4ed8' : '#0f172a');
+      ctx.font = 'bold 6px "Silkscreen", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('BSOD!', gx * TILE + 16, gy * TILE - 2);
     }
   });
 }

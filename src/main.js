@@ -15,12 +15,16 @@ function gameLoop(ts) {
   if (!lastTimestamp) lastTimestamp = ts;
   const dt = Math.min(0.05, (ts - lastTimestamp) / 1000);
   lastTimestamp = ts;
-  globalTime += dt;
 
   if (App.phase === 'countdown' || App.phase === 'playing') {
+    globalTime += dt;
     stepSimulation(dt);
     renderGame(globalTime);
+  } else if (App.phase === 'paused') {
+    // Mantém o frame congelado enquanto pausado
+    renderGame(globalTime);
   } else if (App.phase === 'results') {
+    globalTime += dt;
     renderGame(globalTime);
   }
 

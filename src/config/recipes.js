@@ -89,7 +89,10 @@ export const LEVELS = [
     patienceMultiplier: 1.0,
     timeoutPenalty: 0,
     tierWeights: { 1: 1.0, 2: 1.0, 3: 0 },
-    finalRushAt: 0
+    finalRushAt: 0,
+    bsodInterval: 38,
+    maxBsod: 1,
+    bsodFixTime: 1.4
   },
   {
     name: 'Sprint 2 — Contratação',
@@ -101,7 +104,10 @@ export const LEVELS = [
     patienceMultiplier: 0.9,
     timeoutPenalty: 35,
     tierWeights: { 1: 1.0, 2: 1.2, 3: 1.1 },
-    finalRushAt: 0
+    finalRushAt: 0,
+    bsodInterval: 28,
+    maxBsod: 1,
+    bsodFixTime: 1.6
   },
   {
     name: 'Sprint 3 — Deploy Sexta-Feira',
@@ -113,7 +119,10 @@ export const LEVELS = [
     patienceMultiplier: 0.78,
     timeoutPenalty: 60,
     tierWeights: { 1: 0.65, 2: 1.35, 3: 1.65 },
-    finalRushAt: 60
+    finalRushAt: 60,
+    bsodInterval: 20,
+    maxBsod: 2,
+    bsodFixTime: 1.8
   }
 ];
 

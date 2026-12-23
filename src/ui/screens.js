@@ -7,12 +7,14 @@ import { AudioEngine } from '../audio/audioEngine.js';
 import { resizeCanvas } from '../rendering/canvasContext.js';
 import { broadcastGamePacket } from '../network/peerManager.js';
 import { refreshLobbyRoster } from './lobby.js';
+import { updatePauseOverlay } from './hud.js';
 
 export function enterGameScreen() {
   document.getElementById('lobbyScreen').classList.add('hidden');
   document.getElementById('resultsScreen').classList.add('hidden');
   document.getElementById('gameScreen').classList.remove('hidden');
   document.getElementById('touchControls').classList.toggle('hidden', !App.touchOn);
+  updatePauseOverlay();
   resizeCanvas();
 }
 
@@ -22,6 +24,7 @@ export function returnToLobby(fromNetwork = false) {
   }
   App.phase = 'lobby';
   AudioEngine.stopBGM();
+  updatePauseOverlay();
   document.getElementById('gameScreen').classList.add('hidden');
   document.getElementById('resultsScreen').classList.add('hidden');
   document.getElementById('lobbyScreen').classList.remove('hidden');

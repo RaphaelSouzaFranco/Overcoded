@@ -1,7 +1,7 @@
 import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
 import { AudioEngine } from '../audio/audioEngine.js';
-import { updateHudDOM } from '../ui/hud.js';
+import { updateHudDOM, updatePauseOverlay } from '../ui/hud.js';
 
 let snapshotSeq = 0;
 let lastAppliedSeq = 0;
@@ -29,6 +29,7 @@ export function buildNetworkSnapshot() {
     rushTriggered: Game.rushTriggered,
     orders: Game.orders,
     tileItems: Game.tileItems,
+    bsodPCs: Game.bsodPCs,
     boss: Game.boss,
     clients: Game.clients,
     players: Game.players.map(p => ({
@@ -59,7 +60,13 @@ export function applyNetworkState(s) {
     lastAppliedSeq = s.seq;
   }
 
+  const prevPhase = App.phase;
   App.phase = s.phase;
+  if (prevPhase !== App.phase) {
+    if (App.phase === 'paused') AudioEngine.stopBGM();
+    else if (App.phase === 'playing' && prevPhase === 'paused' && AudioEngine.getBgm()) AudioEngine.startBGM();
+    updatePauseOverlay();
+  }
   Game.levelIdx = s.levelIdx;
   Game.timeLeft = s.timeLeft;
   Game.countdown = s.countdown;
@@ -73,6 +80,7 @@ export function applyNetworkState(s) {
   Game.rushTriggered = Boolean(s.rushTriggered);
   Game.orders = s.orders;
   Game.tileItems = s.tileItems;
+  Game.bsodPCs = s.bsodPCs || {};
   Game.boss = s.boss;
   Game.clients = s.clients;
 

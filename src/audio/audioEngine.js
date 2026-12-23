@@ -135,6 +135,10 @@ export const AudioEngine = {
   error() {
     playTone(190, 0.12, 'sawtooth', 0.06, 0, 130);
   },
+  bsod() {
+    playTone(240, 0.11, 'sawtooth', 0.08, 0, 110);
+    playTone(135, 0.22, 'square', 0.08, 0.1, 75);
+  },
   expired() {
     playTone(360, 0.14, 'triangle', 0.07, 0, 260);
     playTone(250, 0.22, 'triangle', 0.07, 0.14, 170);

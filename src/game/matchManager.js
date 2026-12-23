@@ -9,7 +9,7 @@ import { spawnOrder } from './orders.js';
 import { broadcastGamePacket } from '../network/peerManager.js';
 import { buildNetworkSnapshot, resetNetworkSequence } from '../network/stateSync.js';
 import { showToast } from '../ui/notifications.js';
-import { updateHudDOM } from '../ui/hud.js';
+import { updateHudDOM, updatePauseOverlay } from '../ui/hud.js';
 import { enterGameScreen, showResultsScreen } from '../ui/screens.js';
 
 export function startSprintMatch() {
@@ -37,6 +37,8 @@ export function startSprintMatch() {
   Game.orderSpawnTimer = 0.8;
   Game.orders = [];
   Game.tileItems = {};
+  Game.bsodPCs = {};
+  Game.bsodTimer = lvl.bsodInterval ? Math.min(20, lvl.bsodInterval * 0.65) : 0;
   Game.particles = [];
   Game.floatingTexts = [];
   Game.clients = [];
@@ -95,12 +97,35 @@ export function startSprintMatch() {
     broadcastGamePacket({ type: 'start', level: App.selectedLevel });
   }
   AudioEngine.startBGM();
+  updatePauseOverlay();
   updateHudDOM();
+}
+
+export function togglePause() {
+  if (App.phase !== 'playing' && App.phase !== 'paused') return;
+  if (App.mode === 'guest') {
+    showToast('Apenas o Host pode pausar a Sprint.', 'warn');
+    return;
+  }
+
+  if (App.phase === 'playing') {
+    App.phase = 'paused';
+    AudioEngine.stopBGM();
+  } else {
+    App.phase = 'playing';
+    if (AudioEngine.getBgm()) AudioEngine.startBGM();
+  }
+
+  updatePauseOverlay();
+  if (App.mode === 'host') {
+    broadcastGamePacket({ type: 'state', state: buildNetworkSnapshot() });
+  }
 }
 
 export function finishSprint() {
   App.phase = 'results';
   AudioEngine.stopBGM();
+  updatePauseOverlay();
   if (App.mode === 'host') {
     broadcastGamePacket({ type: 'results', state: buildNetworkSnapshot() });
   }

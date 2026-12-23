@@ -11,7 +11,7 @@ import {
   joinOnlineRoom,
   broadcastLobbyState
 } from '../network/peerManager.js';
-import { startSprintMatch, finishSprint } from '../game/matchManager.js';
+import { startSprintMatch, finishSprint, togglePause } from '../game/matchManager.js';
 import { cycleBotSlot } from '../game/roster.js';
 import { showToast, copyTextSafe } from './notifications.js';
 import {
@@ -187,6 +187,9 @@ export function bindUIEvents() {
     document.getElementById('touchControls').classList.toggle('hidden', !App.touchOn);
   });
 
+  document.getElementById('btnPauseGame').addEventListener('click', togglePause);
+  document.getElementById('btnResumeGame').addEventListener('click', togglePause);
+
   document.getElementById('btnEndShiftEarly').addEventListener('click', () => {
     if (App.mode === 'guest') {
       showToast('Apenas o Host pode encerrar a sprint.', 'warn');
@@ -210,6 +213,24 @@ export function bindUIEvents() {
   document.getElementById('btnToggleRecipesLobby').addEventListener('click', openRecipes);
   document.getElementById('btnRecipeModalGame').addEventListener('click', openRecipes);
   document.getElementById('btnCloseRecipes').addEventListener('click', closeRecipes);
+
+  // Atalhos globais de Pausa (ESC / P) e fechamento de modal (ESC)
+  window.addEventListener('keydown', e => {
+    if (e.repeat) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+    const modal = document.getElementById('recipesModal');
+    if (e.code === 'Escape' && modal && !modal.classList.contains('hidden')) {
+      closeRecipes();
+      return;
+    }
+
+    if ((e.code === 'Escape' || e.code === 'KeyP') && (App.phase === 'playing' || App.phase === 'paused')) {
+      e.preventDefault();
+      togglePause();
+    }
+  });
 
   // Teclado e Touch
   bindInputEvents();

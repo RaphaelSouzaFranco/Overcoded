@@ -131,7 +131,7 @@ export function computeBotInput(p, dt) {
 
   const activeRecipeIds = new Set(Game.orders.map(o => o.recipeId));
 
-  // Mantém a rota de entrega ativa sem oscilar entre balcões enquanto o pedido existir
+  // Mantém a rota de entrega ativa ou o reboot de Tela Azul sem oscilar no meio da tarefa
   const keepDeliveryTarget =
     p.botTarget &&
     p.botTarget.tileChar === 'D' &&
@@ -139,7 +139,13 @@ export function computeBotInput(p, dt) {
     p.holding.kind === 'deliveredFolder' &&
     activeRecipeIds.has(p.holding.recipeId);
 
-  if ((!p.botTarget || p.botThinkCd <= 0) && !keepDeliveryTarget) {
+  const keepBsodTarget =
+    p.botTarget &&
+    p.botIntent &&
+    p.botIntent.kind === 'fixBsod' &&
+    Boolean(Game.bsodPCs[p.botIntent.pcKey]);
+
+  if ((!p.botTarget || p.botThinkCd <= 0) && !keepDeliveryTarget && !keepBsodTarget) {
     p.botThinkCd = profile.thinkCd + Math.random() * 0.25;
     let nextTarget = null;
     let nextIntent = null;
@@ -162,9 +168,10 @@ export function computeBotInput(p, dt) {
     else if (p.holding && p.holding.kind === 'ing') {
       const ingType = p.holding.type;
 
-      // 2a) PC incompleto cujo plano precisa desse ingrediente (e ninguém já está levando o mesmo!)
+      // 2a) PC incompleto cujo plano precisa desse ingrediente (e não está em Tela Azul!)
       nextTarget = findReachableTarget(p, 'P', (gx, gy) => {
         const key = tileKey(gx, gy);
+        if (Game.bsodPCs[key]) return false;
         const job = Game.tileItems[key];
         if (!job || job.kind !== 'pcJob' || job.ready) return false;
         if (!canAddIngredientToPC(job, ingType)) return false;
@@ -194,7 +201,7 @@ export function computeBotInput(p, dt) {
         if (uncoveredOrder) {
           nextTarget = findReachableTarget(p, 'P', (gx, gy) => {
             const key = tileKey(gx, gy);
-            return !Game.tileItems[key] && !isReservedByOther(p, intent => intent.pcKey === key);
+            return !Game.bsodPCs[key] && !Game.tileItems[key] && !isReservedByOther(p, intent => intent.pcKey === key);
           });
           if (nextTarget) {
             nextIntent = {
@@ -241,10 +248,11 @@ export function computeBotInput(p, dt) {
     }
     // 3) Mãos vazias -> Coordenar retirada de prontos, completar PCs ou iniciar pedidos descobertos
     else {
-      // 3a) PRIORIDADE MÁXIMA: Pasta Cheia pronta em PC ou Mesa que ainda não foi reservada por outro bot
+      // 3a) PRIORIDADE MÁXIMA: Pasta Cheia pronta em PC (sem BSOD) ou Mesa que ainda não foi reservada por outro bot
       nextTarget =
         findReachableTarget(p, 'P', (gx, gy) => {
           const key = tileKey(gx, gy);
+          if (Game.bsodPCs[key]) return false;
           const job = Game.tileItems[key];
           if (!job || job.kind !== 'pcJob' || !job.ready || !activeRecipeIds.has(job.recipeId)) return false;
           return !isReservedByOther(p, intent => intent.kind === 'pickupReady' && intent.tileKey === key);
@@ -260,9 +268,22 @@ export function computeBotInput(p, dt) {
         nextIntent = { kind: 'pickupReady', tileKey: tileKey(nextTarget.gx, nextTarget.gy) };
       }
 
+      // 3a-bis) PC com Tela Azul (BSOD) -> bots Pleno e Sênior ajudam a dar reboot!
+      if (!nextTarget && profile.fixesBsod && Object.keys(Game.bsodPCs).length > 0) {
+        nextTarget = findReachableTarget(p, 'P', (gx, gy) => {
+          const key = tileKey(gx, gy);
+          if (!Game.bsodPCs[key]) return false;
+          return !isReservedByOther(p, intent => intent.kind === 'fixBsod' && intent.pcKey === key);
+        });
+        if (nextTarget) {
+          nextIntent = { kind: 'fixBsod', pcKey: tileKey(nextTarget.gx, nextTarget.gy) };
+        }
+      }
+
       // 3b) Completar PCs incompletos escolhendo um ingrediente faltante que NINGUÉM ainda está buscando/trazendo!
       if (!nextTarget) {
         for (const [pcKey, recipeId] of partialAssignments.entries()) {
+          if (Game.bsodPCs[pcKey]) continue;
           const job = Game.tileItems[pcKey];
           if (!job || job.kind !== 'pcJob' || job.ready || job.recipeId) continue;
           const rec = getRecipeById(recipeId);
@@ -280,17 +301,20 @@ export function computeBotInput(p, dt) {
         }
       }
 
-      // 3c) Se há PC livre e pedido ainda NÃO coberto, iniciar esse pedido (evitando duplicar o mesmo pedido!)
+      // 3c) Se há PC livre (sem BSOD) e pedido ainda NÃO coberto, iniciar esse pedido (evitando duplicar o mesmo pedido!)
       if (!nextTarget) {
-        const occupiedPCs = Object.keys(Game.tileItems).filter(k => {
-          const [gx, gy] = k.split(',').map(Number);
-          return tileAt(gx, gy) === 'P';
-        }).length;
+        const unavailablePCs = new Set([
+          ...Object.keys(Game.tileItems).filter(k => {
+            const [gx, gy] = k.split(',').map(Number);
+            return tileAt(gx, gy) === 'P';
+          }),
+          ...Object.keys(Game.bsodPCs)
+        ]).size;
         const startingCount = Game.players.filter(
           other => other !== p && other.isBot && other.botIntent && other.botIntent.kind === 'startOrder'
         ).length;
 
-        if (occupiedPCs + startingCount < 6) {
+        if (unavailablePCs + startingCount < 6) {
           const uncoveredOrder = urgentOrders.find(
             o => (covered[o.recipeId] || 0) < (demand[o.recipeId] || 0)
           );
@@ -328,6 +352,7 @@ export function computeBotInput(p, dt) {
       if (!nextTarget && profile.cleansDeadPC) {
         nextTarget = findReachableTarget(p, 'P', (gx, gy) => {
           const key = tileKey(gx, gy);
+          if (Game.bsodPCs[key]) return false;
           const item = Game.tileItems[key];
           if (!item) return false;
           if (isReservedByOther(p, intent => intent.kind === 'cleanPC' && intent.tileKey === key)) return false;
@@ -383,6 +408,20 @@ export function computeBotInput(p, dt) {
       p.dirY = cardY;
       const facing = getFacingTile(p);
       if (facing.gx === p.botTarget.gx && facing.gy === p.botTarget.gy) {
+        // Se o objetivo for dar reboot em um PC com Tela Azul, segura ação até o reboot concluir
+        if (p.botIntent && p.botIntent.kind === 'fixBsod') {
+          const key = tileKey(facing.gx, facing.gy);
+          if (Game.bsodPCs[key]) {
+            input.interact = true;
+            return input;
+          }
+          p.botTarget = null;
+          p.botIntent = null;
+          p.botPath = [];
+          p.botThinkCd = 0.12;
+          p.botPauseTimer = profile.pauseMin + Math.random() * (profile.pauseMax - profile.pauseMin);
+          return input;
+        }
         input.interactJust = true;
         p.botTarget = null;
         p.botIntent = null;

@@ -4,7 +4,7 @@ import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
 import { AudioEngine } from '../audio/audioEngine.js';
 import { getRecipeById } from '../core/items.js';
-import { tileAt, isWalkable } from '../core/mapUtils.js';
+import { tileAt, isWalkable, tileKey, getFacingTile } from '../core/mapUtils.js';
 import { queueSfx, spawnParticles, addFloatingText, triggerBossSpeech } from '../core/effects.js';
 import { computeBotInput } from '../ai/botController.js';
 import { getLocalPlayerInput } from '../input/inputHandler.js';
@@ -104,6 +104,43 @@ function resolveWallOverlap(p) {
   }
 }
 
+function triggerRandomBSOD(lvl) {
+  const candidates = [];
+  for (let gy = 0; gy < GRID_H; gy++) {
+    for (let gx = 0; gx < GRID_W; gx++) {
+      if (tileAt(gx, gy) !== 'P') continue;
+      const key = tileKey(gx, gy);
+      if (Game.bsodPCs[key]) continue;
+      candidates.push({ gx, gy, key });
+    }
+  }
+  if (candidates.length === 0) return;
+
+  // Prefere dar Tela Azul em PCs que não estão com Pasta Cheia já pronta
+  const nonReady = candidates.filter(c => {
+    const it = Game.tileItems[c.key];
+    return !(it && it.kind === 'pcJob' && it.ready);
+  });
+  const pool = nonReady.length ? nonReady : candidates;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+
+  Game.bsodPCs[pick.key] = {
+    progress: 0,
+    fixTime: lvl.bsodFixTime || 1.6
+  };
+  queueSfx('bsod');
+  spawnParticles(pick.gx * TILE + 16, pick.gy * TILE + 10, '#38bdf8', 14, 55);
+  addFloatingText(pick.gx * TILE + 16, pick.gy * TILE - 4, '💙 TELA AZUL!', '#38bdf8');
+
+  if (Game.boss.speechTimer <= 0.5) {
+    Game.boss.speech = 'TELA AZUL NO PC! Dá um reboot aí! 💻';
+    Game.boss.speechTimer = 4.2;
+    Game.boss.speechQuality = 'expired';
+    Game.boss.mood = 'chill';
+    Game.boss.moodTimer = 3.0;
+  }
+}
+
 export function stepSimulation(dt) {
   // Guest apenas envia inputs e interpola posições recebidas
   if (App.mode === 'guest') {
@@ -174,6 +211,19 @@ export function stepSimulation(dt) {
     Game.boss.moodTimer = 4.0;
     queueSfx('countdown');
     addFloatingText(9 * TILE, 3 * TILE, '🚨 PICO DE DEPLOY!', '#fb7185');
+  }
+
+  // 1c) Evento aleatório de Tela Azul (BSOD) em um PC do escritório
+  if (lvl.bsodInterval > 0) {
+    Game.bsodTimer -= dt;
+    if (Game.bsodTimer <= 0) {
+      const activeBsods = Object.keys(Game.bsodPCs).length;
+      if (activeBsods < (lvl.maxBsod || 1)) {
+        triggerRandomBSOD(lvl);
+      }
+      const rushFactor = Game.rushTriggered ? 0.8 : 1;
+      Game.bsodTimer = lvl.bsodInterval * rushFactor * (0.85 + Math.random() * 0.3);
+    }
   }
 
   // 2) Spawn de novos pedidos (escala suavemente com nº de devs e acelera no pico!)
@@ -278,6 +328,26 @@ export function stepSimulation(dt) {
 
     if (inp.interactJust) {
       handlePlayerInteract(p);
+    } else if (inp.interact) {
+      // Segurar ação de frente para um PC com Tela Azul faz o reboot contínuo (~1.4-1.8s)
+      const { gx, gy } = getFacingTile(p);
+      if (tileAt(gx, gy) === 'P') {
+        const key = tileKey(gx, gy);
+        const bsod = Game.bsodPCs[key];
+        if (bsod) {
+          bsod.progress = Math.min(1, (bsod.progress || 0) + dt / (bsod.fixTime || 1.6));
+          if (Math.random() < dt * 8) {
+            queueSfx('type');
+            spawnParticles(gx * TILE + 16, gy * TILE + 10, '#38bdf8', 2, 24);
+          }
+          if (bsod.progress >= 1) {
+            delete Game.bsodPCs[key];
+            queueSfx('compiled');
+            spawnParticles(gx * TILE + 16, gy * TILE + 12, '#10e59b', 14, 48);
+            addFloatingText(gx * TILE + 16, gy * TILE - 4, '✅ REBOOT OK!', '#10e59b');
+          }
+        }
+      }
     }
     p.codingAt = null;
   });
@@ -310,8 +380,9 @@ export function stepSimulation(dt) {
     p.renderY = p.y;
   });
 
-  // 6) Compilação AUTOMÁTICA nos PCs (colocou a receita, compila sozinho!)
+  // 6) Compilação AUTOMÁTICA nos PCs (pausa se o PC estiver com Tela Azul!)
   Object.entries(Game.tileItems).forEach(([key, item]) => {
+    if (Game.bsodPCs[key]) return;
     const [gx, gy] = key.split(',').map(Number);
     if (tileAt(gx, gy) === 'P' && item.kind === 'pcJob' && item.recipeId && !item.ready) {
       const rec = getRecipeById(item.recipeId);

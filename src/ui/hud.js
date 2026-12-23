@@ -15,6 +15,30 @@ export function updateCountdownOverlay() {
   }
 }
 
+export function updatePauseOverlay() {
+  const ov = document.getElementById('pauseOverlay');
+  const btnPause = document.getElementById('btnPauseGame');
+  const btnResume = document.getElementById('btnResumeGame');
+  const subtext = document.getElementById('pauseSubtext');
+  const paused = App.phase === 'paused';
+
+  if (ov) ov.classList.toggle('hidden', !paused);
+  if (btnPause) {
+    btnPause.textContent = paused ? '▶ Retomar' : '⏸ Pausar';
+    btnPause.classList.toggle('btn-emerald', paused);
+    btnPause.classList.toggle('btn-slate', !paused);
+  }
+  if (btnResume) {
+    btnResume.classList.toggle('hidden', App.mode === 'guest');
+  }
+  if (subtext && paused) {
+    subtext.innerHTML =
+      App.mode === 'guest'
+        ? 'Aguardando o Host retomar a Sprint...'
+        : 'Pressione <kbd class="px-1.5 py-0.5 bg-slate-800 rounded font-arcade text-emerald-200">P</kbd> ou <kbd class="px-1.5 py-0.5 bg-slate-800 rounded font-arcade text-emerald-200">ESC</kbd> para continuar.';
+  }
+}
+
 export function updateHudDOM() {
   document.getElementById('hudScore').textContent = Game.score;
   document.getElementById('hudCombo').textContent = 'x' + Game.combo;

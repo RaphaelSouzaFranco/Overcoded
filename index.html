@@ -299,10 +299,20 @@
       <div id="countdownOverlay" class="hidden absolute inset-0 bg-black/55 flex items-center justify-center z-20 pointer-events-none">
         <div id="countdownText" class="font-pixel text-4xl sm:text-6xl text-emerald-300 drop-shadow-[0_6px_0_#04130f]">3</div>
       </div>
+
+      <!-- Overlay de Pausa -->
+      <div id="pauseOverlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-[2px] flex items-center justify-center z-30 p-4">
+        <div class="panel-32 px-6 py-5 flex flex-col items-center gap-3 text-center max-w-xs w-full">
+          <div class="font-pixel text-lg sm:text-xl text-emerald-300">⏸ PAUSADO</div>
+          <p id="pauseSubtext" class="text-xs text-slate-300">Pressione <kbd class="px-1.5 py-0.5 bg-slate-800 rounded font-arcade text-emerald-200">P</kbd> ou <kbd class="px-1.5 py-0.5 bg-slate-800 rounded font-arcade text-emerald-200">ESC</kbd> para continuar.</p>
+          <button id="btnResumeGame" class="btn-32 btn-emerald w-full py-2.5 text-xs sm:text-sm">▶ RETOMAR SPRINT</button>
+        </div>
+      </div>
     </div>
 
     <!-- Barra de Botões FORA do Canvas (Centro Inferior) -->
     <div class="flex flex-wrap items-center justify-center gap-2 py-1">
+      <button id="btnPauseGame" class="btn-32 btn-slate px-3 py-2 text-xs">⏸ Pausar</button>
       <button id="btnRecipeModalGame" class="btn-32 btn-slate px-3 py-2 text-xs">📖 Receitas</button>
       <button id="btnToggleSoundGame" class="btn-32 btn-slate px-3 py-2 text-xs">🔊 SFX</button>
       <button id="btnToggleMusicGame" class="btn-32 btn-slate px-3 py-2 text-xs">🎵 BGM: ON</button>

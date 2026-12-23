@@ -43,7 +43,8 @@ export const BOT_DIFFICULTIES = {
     thinkCd: 1.0,
     orderReactDelay: 8.0,
     usesCoffee: false,
-    cleansDeadPC: false
+    cleansDeadPC: false,
+    fixesBsod: false
   },
   mid: {
     id: 'mid',
@@ -55,7 +56,8 @@ export const BOT_DIFFICULTIES = {
     thinkCd: 0.65,
     orderReactDelay: 3.5,
     usesCoffee: false,
-    cleansDeadPC: true
+    cleansDeadPC: true,
+    fixesBsod: true
   },
   senior: {
     id: 'senior',
@@ -67,7 +69,8 @@ export const BOT_DIFFICULTIES = {
     thinkCd: 0.4,
     orderReactDelay: 0,
     usesCoffee: true,
-    cleansDeadPC: true
+    cleansDeadPC: true,
+    fixesBsod: true
   }
 };
 
