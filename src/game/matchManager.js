@@ -20,8 +20,27 @@ export function startSprintMatch() {
 
   AudioEngine.unlock();
   App.roster = buildRoster();
+
+  // Validação de equipes no modo Versus
+  if (App.gameMode === 'versus') {
+    const blueCount = App.roster.filter(r => r.team === 'blue').length;
+    const redCount = App.roster.filter(r => r.team === 'red').length;
+    if (App.roster.length < 2 || blueCount === 0 || redCount === 0) {
+      showToast('No modo Versus, cada time (Azul e Vermelho) precisa ter pelo menos 1 jogador!', 'warn');
+      return;
+    }
+  }
+
   const lvl = LEVELS[App.selectedLevel];
 
+  Game.gameMode = App.gameMode;
+  Game.overtime = false;
+  Game.winnerTeam = null;
+  Game.suddenDeathWinner = null;
+  Game.teamStats = {
+    blue: { deliveries: 0, score: 0, combo: 1, maxCombo: 1 },
+    red: { deliveries: 0, score: 0, combo: 1, maxCombo: 1 }
+  };
   Game.levelIdx = App.selectedLevel;
   Game.timeLeft = lvl.duration;
   Game.countdown = 3.2;
@@ -46,7 +65,10 @@ export function startSprintMatch() {
   Game.boss = {
     mood: 'idle',
     moodTimer: 0,
-    speech: 'Bora codar, equipe Smarthis!',
+    speech:
+      App.gameMode === 'versus'
+        ? 'AZUL VS VERMELHO! Quem entregar mais vence!'
+        : 'Bora codar, equipe Smarthis!',
     speechTimer: 4.5,
     speechQuality: 'good'
   };
@@ -55,13 +77,31 @@ export function startSprintMatch() {
   const ordersBar = document.getElementById('ordersBar');
   if (ordersBar) ordersBar.innerHTML = '';
 
+  const blueSpots = [
+    [3, 3], [3, 6], [6, 3], [6, 6], [9, 3],
+    [4, 3], [4, 6], [7, 3], [7, 6], [8, 3]
+  ];
+  const redSpots = [
+    [14, 3], [14, 6], [12, 3], [12, 6], [9, 6],
+    [13, 3], [13, 6], [11, 3], [11, 6], [10, 6]
+  ];
+  let bSpotIdx = 0;
+  let rSpotIdx = 0;
+
   Game.players = App.roster.map((r, i) => {
-    const sp = SPAWN_SPOTS[i % SPAWN_SPOTS.length];
+    let sp = SPAWN_SPOTS[i % SPAWN_SPOTS.length];
+    if (App.gameMode === 'versus') {
+      sp =
+        r.team === 'red'
+          ? redSpots[rSpotIdx++ % redSpots.length]
+          : blueSpots[bSpotIdx++ % blueSpots.length];
+    }
     return {
       id: r.id,
       name: r.name,
       style: r.style,
       isBot: r.isBot,
+      team: r.team || null,
       x: sp[0] * TILE + TILE / 2,
       y: sp[1] * TILE + TILE / 2,
       renderX: sp[0] * TILE + TILE / 2,
@@ -94,7 +134,7 @@ export function startSprintMatch() {
   if (Game.players.length >= 4) spawnOrder();
 
   if (App.mode === 'host') {
-    broadcastGamePacket({ type: 'start', level: App.selectedLevel });
+    broadcastGamePacket({ type: 'start', level: App.selectedLevel, gameMode: App.gameMode });
   }
   AudioEngine.startBGM();
   updatePauseOverlay();
@@ -123,6 +163,11 @@ export function togglePause() {
 }
 
 export function finishSprint() {
+  if (Game.gameMode === 'versus' && !Game.winnerTeam) {
+    const bDel = Game.teamStats.blue.deliveries;
+    const rDel = Game.teamStats.red.deliveries;
+    Game.winnerTeam = bDel > rDel ? 'blue' : rDel > bDel ? 'red' : 'draw';
+  }
   App.phase = 'results';
   AudioEngine.stopBGM();
   updatePauseOverlay();

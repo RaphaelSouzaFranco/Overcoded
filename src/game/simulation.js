@@ -3,7 +3,7 @@ import { LEVELS } from '../config/recipes.js';
 import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
 import { AudioEngine } from '../audio/audioEngine.js';
-import { getRecipeById } from '../core/items.js';
+import { getRecipeById, isItemOwnedByOtherTeam } from '../core/items.js';
 import { tileAt, isWalkable, tileKey, getFacingTile } from '../core/mapUtils.js';
 import { queueSfx, spawnParticles, addFloatingText, triggerBossSpeech } from '../core/effects.js';
 import { computeBotInput } from '../ai/botController.js';
@@ -193,12 +193,38 @@ export function stepSimulation(dt) {
 
   const lvl = LEVELS[Game.levelIdx];
 
-  // 1) Relógio da Sprint
-  Game.timeLeft -= dt;
-  if (Game.timeLeft <= 0) {
-    Game.timeLeft = 0;
-    finishSprint();
-    return;
+  // 1) Relógio da Sprint (com Prorrogação / Morte Súbita em caso de empate no Versus!)
+  if (!Game.overtime) {
+    Game.timeLeft -= dt;
+    if (Game.timeLeft <= 0) {
+      Game.timeLeft = 0;
+      if (Game.gameMode === 'versus') {
+        const bDel = Game.teamStats.blue.deliveries;
+        const rDel = Game.teamStats.red.deliveries;
+        if (bDel === rDel) {
+          Game.overtime = true;
+          Game.boss.speech = 'EMPATE! MORTE SÚBITA — PRÓXIMA ENTREGA VENCE!';
+          Game.boss.speechTimer = 5.5;
+          Game.boss.speechQuality = 'expired';
+          Game.boss.mood = 'chill';
+          Game.boss.moodTimer = 4.0;
+          queueSfx('countdown');
+          addFloatingText(9 * TILE, 3 * TILE, 'MORTE SÚBITA!', '#fbbf24');
+          if (Game.orders.length < 2) spawnOrder();
+          updateHudDOM();
+        } else {
+          Game.winnerTeam = bDel > rDel ? 'blue' : 'red';
+          finishSprint();
+          return;
+        }
+      } else {
+        finishSprint();
+        return;
+      }
+    }
+  } else if (Game.orders.length < 2) {
+    // Na Morte Súbita garante sempre pedidos disponíveis para o desempate
+    spawnOrder();
   }
 
   // 1b) Evento de Pico de Deploy no último minuto (Sprint 3)
@@ -244,7 +270,11 @@ export function stepSimulation(dt) {
       Game.orders.splice(i, 1);
       Game.missedCount++;
       Game.combo = 1;
-      const penalty = lvl.timeoutPenalty || 0;
+      if (Game.gameMode === 'versus') {
+        Game.teamStats.blue.combo = 1;
+        Game.teamStats.red.combo = 1;
+      }
+      const penalty = Game.gameMode === 'versus' ? 0 : lvl.timeoutPenalty || 0;
       if (penalty > 0) {
         const deducted = Math.min(Game.score, penalty);
         Game.score -= deducted;
@@ -334,7 +364,8 @@ export function stepSimulation(dt) {
       if (tileAt(gx, gy) === 'P') {
         const key = tileKey(gx, gy);
         const bsod = Game.bsodPCs[key];
-        if (bsod) {
+        const onTile = Game.tileItems[key];
+        if (bsod && !(onTile && isItemOwnedByOtherTeam(onTile, p.team))) {
           bsod.progress = Math.min(1, (bsod.progress || 0) + dt / (bsod.fixTime || 1.6));
           if (Math.random() < dt * 8) {
             queueSfx('type');
@@ -351,6 +382,13 @@ export function stepSimulation(dt) {
     }
     p.codingAt = null;
   });
+
+  // Se alguém entregou durante a Morte Súbita, encerra imediatamente e declara o vencedor!
+  if (Game.gameMode === 'versus' && Game.overtime && Game.suddenDeathWinner) {
+    Game.winnerTeam = Game.suddenDeathWinner;
+    finishSprint();
+    return;
+  }
 
   // Separação elástica suave entre Devs respeitando o raio completo da hitbox (nunca empurra para dentro da parede!)
   for (let i = 0; i < Game.players.length; i++) {

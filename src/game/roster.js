@@ -52,6 +52,14 @@ export function cycleBotSlot(botSlot, delta) {
   App.botRosterIndices[botSlot] = candidate;
 }
 
+export function togglePlayerTeam(playerId) {
+  if (!playerId) return;
+  const currentRoster = App.roster || [];
+  const existing = currentRoster.find(p => p.id === playerId);
+  const currentTeam = App.teamOverrides[playerId] || (existing && existing.team) || 'blue';
+  App.teamOverrides[playerId] = currentTeam === 'blue' ? 'red' : 'blue';
+}
+
 export function buildRoster() {
   ensureBotRosterOrder();
 
@@ -101,5 +109,35 @@ export function buildRoster() {
     });
     bIdx++;
   }
+
+  // No modo Versus, atribui times respeitando escolhas manuais e auto-balanceando o restante
+  if (App.gameMode === 'versus') {
+    let blueCount = 0;
+    let redCount = 0;
+    list.forEach(entry => {
+      const ov = App.teamOverrides[entry.id];
+      if (ov === 'blue' || ov === 'red') {
+        entry.team = ov;
+        if (ov === 'blue') blueCount++;
+        else redCount++;
+      }
+    });
+    list.forEach(entry => {
+      if (!entry.team) {
+        if (blueCount <= redCount) {
+          entry.team = 'blue';
+          blueCount++;
+        } else {
+          entry.team = 'red';
+          redCount++;
+        }
+      }
+    });
+  } else {
+    list.forEach(entry => {
+      entry.team = null;
+    });
+  }
+
   return list;
 }

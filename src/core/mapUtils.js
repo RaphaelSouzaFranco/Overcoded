@@ -15,6 +15,17 @@ export function tileKey(gx, gy) {
   return `${gx},${gy}`;
 }
 
+export function countTeamPCs(tileItems, team) {
+  if (!team || !tileItems) return 0;
+  let count = 0;
+  for (const [key, item] of Object.entries(tileItems)) {
+    if (!item || item.team !== team) continue;
+    const [gx, gy] = key.split(',').map(Number);
+    if (tileAt(gx, gy) === 'P') count++;
+  }
+  return count;
+}
+
 export function getFacingTile(p) {
   // Testa alcance padrão (22px) e estende para 26px se ainda cair em piso livre,
   // evitando falhas de interação na borda do balcão ou PCs.

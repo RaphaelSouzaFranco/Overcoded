@@ -16,6 +16,10 @@ export function buildNetworkSnapshot() {
   return {
     seq: snapshotSeq,
     phase: App.phase,
+    gameMode: Game.gameMode,
+    overtime: Game.overtime,
+    winnerTeam: Game.winnerTeam,
+    teamStats: Game.teamStats,
     levelIdx: Game.levelIdx,
     timeLeft: Math.round(Game.timeLeft * 10) / 10,
     countdown: Math.ceil(Game.countdown),
@@ -37,6 +41,7 @@ export function buildNetworkSnapshot() {
       name: p.name,
       style: p.style,
       isBot: p.isBot,
+      team: p.team || null,
       x: Math.round(p.x * 10) / 10,
       y: Math.round(p.y * 10) / 10,
       dirX: p.dirX,
@@ -67,6 +72,10 @@ export function applyNetworkState(s) {
     else if (App.phase === 'playing' && prevPhase === 'paused' && AudioEngine.getBgm()) AudioEngine.startBGM();
     updatePauseOverlay();
   }
+  Game.gameMode = s.gameMode || 'coop';
+  Game.overtime = Boolean(s.overtime);
+  Game.winnerTeam = s.winnerTeam || null;
+  if (s.teamStats) Game.teamStats = s.teamStats;
   Game.levelIdx = s.levelIdx;
   Game.timeLeft = s.timeLeft;
   Game.countdown = s.countdown;

@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, DEV_STYLES } from '../config/constants.js';
+import { MAX_PLAYERS, DEV_STYLES, TEAMS } from '../config/constants.js';
 import { INGREDIENTS, RECIPES, getScaledGoals } from '../config/recipes.js';
 import { App } from '../state/appState.js';
 import { buildRoster } from '../game/roster.js';
@@ -9,13 +9,16 @@ export function renderRosterGrid() {
 
   let html = '';
   const canEditBots = App.mode !== 'guest';
+  const isVersus = App.gameMode === 'versus';
   for (let i = 0; i < MAX_PLAYERS; i++) {
     const p = App.roster[i];
     if (p) {
       const st = DEV_STYLES[p.style % DEV_STYLES.length];
+      const teamMeta = isVersus && p.team ? TEAMS[p.team] : null;
+      const cardColor = teamMeta ? teamMeta.color : st.shirt;
       const showArrows = canEditBots && p.isBot && Number.isInteger(p.botSlot);
       const avatarBox = `
-        <div class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center font-arcade text-xs text-slate-950 font-bold shadow" style="background:${st.shirt}">
+        <div class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center font-arcade text-xs text-slate-950 font-bold shadow" style="background:${cardColor}">
           ${p.isBot ? '🤖' : '👨‍💻'}
         </div>`;
       const headerRow = showArrows
@@ -29,11 +32,21 @@ export function renderRosterGrid() {
           </div>`
         : avatarBox;
 
+      const canSwitchTeam = isVersus && (App.mode !== 'guest' || p.id === App.myPlayerId);
+      const teamButtonHtml = teamMeta
+        ? canSwitchTeam
+          ? `<button type="button" data-team-player="${p.id}" title="Clique para trocar de time"
+              class="team-toggle-btn text-[8px] font-arcade px-2 py-0.5 rounded font-bold cursor-pointer border transition-transform hover:scale-105"
+              style="background:${teamMeta.bg}; color:${teamMeta.color}; border-color:${teamMeta.color}">${teamMeta.short} ⇄</button>`
+          : `<span class="text-[8px] font-arcade px-2 py-0.5 rounded font-bold border"
+              style="background:${teamMeta.bg}; color:${teamMeta.color}; border-color:${teamMeta.color}">${teamMeta.short}</span>`
+        : `<span class="text-[8px] font-arcade px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">${p.tag || (p.isBot ? 'BOT' : 'DEV')}</span>`;
+
       html += `
-        <div class="bg-slate-900/95 border-2 rounded-xl p-2 flex flex-col items-center justify-between gap-1.5 min-h-[96px]" style="border-color:${st.shirt}">
+        <div class="bg-slate-900/95 border-2 rounded-xl p-2 flex flex-col items-center justify-between gap-1.5 min-h-[96px]" style="border-color:${cardColor}">
           ${headerRow}
           <div class="font-arcade text-[10px] leading-tight text-white text-center w-full break-words">${p.name}</div>
-          <span class="text-[8px] font-arcade px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">${p.tag || (p.isBot ? 'BOT' : 'DEV')}</span>
+          ${teamButtonHtml}
         </div>`;
     } else {
       html += `
@@ -60,8 +73,29 @@ export function updateLevelButtons() {
     btn.classList.toggle('btn-emerald', idx === App.selectedLevel);
     btn.classList.toggle('btn-slate', idx !== App.selectedLevel);
   });
-  const g = getScaledGoals(App.selectedLevel, App.roster.length || 1);
-  document.getElementById('selectedSprintMeta').textContent = `Metas: ${g[0]} / ${g[1]} / ${g[2]} pts`;
+  const metaEl = document.getElementById('selectedSprintMeta');
+  if (App.gameMode === 'versus') {
+    const blue = App.roster.filter(p => p.team === 'blue').length;
+    const red = App.roster.filter(p => p.team === 'red').length;
+    metaEl.textContent = `Azul: ${blue} vs Vermelho: ${red} (clique no time p/ trocar)`;
+  } else {
+    const g = getScaledGoals(App.selectedLevel, App.roster.length || 1);
+    metaEl.textContent = `Metas: ${g[0]} / ${g[1]} / ${g[2]} pts`;
+  }
+}
+
+export function updateGameModeButtons() {
+  const btnCoop = document.getElementById('btnModeCoop');
+  const btnVersus = document.getElementById('btnModeVersus');
+  const isVersus = App.gameMode === 'versus';
+  if (btnCoop) {
+    btnCoop.classList.toggle('btn-emerald', !isVersus);
+    btnCoop.classList.toggle('btn-slate', isVersus);
+  }
+  if (btnVersus) {
+    btnVersus.classList.toggle('btn-emerald', isVersus);
+    btnVersus.classList.toggle('btn-slate', !isVersus);
+  }
 }
 
 export function updateBotLevelButtons() {

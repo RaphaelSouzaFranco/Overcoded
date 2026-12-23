@@ -2,6 +2,7 @@ import { MAX_PLAYERS, DEV_STYLES } from '../config/constants.js';
 import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
 import { AudioEngine } from '../audio/audioEngine.js';
+import { togglePlayerTeam } from '../game/roster.js';
 import { showToast } from '../ui/notifications.js';
 import { buildNetworkSnapshot, applyNetworkState, resetNetworkSequence } from './stateSync.js';
 
@@ -49,6 +50,7 @@ function setJoinButtonLoading(loading) {
 const handlers = {
   onLobbyRefresh: () => {},
   onLevelButtonsUpdate: () => {},
+  onGameModeUpdate: () => {},
   onRosterRender: () => {},
   onEnterGame: () => {},
   onShowResults: () => {},
@@ -94,12 +96,24 @@ export function closePeer() {
 
 export function broadcastLobbyState() {
   if (App.mode !== 'host') return;
-  const payload = { type: 'lobby', roster: App.roster, level: App.selectedLevel };
+  const payload = {
+    type: 'lobby',
+    roster: App.roster,
+    level: App.selectedLevel,
+    gameMode: App.gameMode
+  };
   App.guestConns.forEach(g => {
     try {
       if (g.conn.open) g.conn.send(payload);
     } catch (_) {}
   });
+}
+
+export function sendGuestSwitchTeam() {
+  if (App.mode !== 'guest' || !App.hostConn || !App.hostConn.open) return;
+  try {
+    App.hostConn.send({ type: 'switchTeam' });
+  } catch (_) {}
 }
 
 export function broadcastGamePacket(packet) {
@@ -126,8 +140,18 @@ function handleHostReceivedData(conn, data) {
     // Idempotente caso o Guest reenvie hello após perda de pacote
     if (App.guestConns.has(conn.peer)) {
       const existing = App.guestConns.get(conn.peer);
-      conn.send({ type: 'welcome', playerId: existing.playerId, level: App.selectedLevel });
-      conn.send({ type: 'lobby', roster: App.roster, level: App.selectedLevel });
+      conn.send({
+        type: 'welcome',
+        playerId: existing.playerId,
+        level: App.selectedLevel,
+        gameMode: App.gameMode
+      });
+      conn.send({
+        type: 'lobby',
+        roster: App.roster,
+        level: App.selectedLevel,
+        gameMode: App.gameMode
+      });
       return;
     }
     const idx = 2 + App.guestConns.size;
@@ -139,10 +163,17 @@ function handleHostReceivedData(conn, data) {
       style: Number.isInteger(data.style) ? data.style % DEV_STYLES.length : (idx - 1) % DEV_STYLES.length,
       input: { dx: 0, dy: 0, interact: false, interactJust: false, dashJust: false }
     });
-    conn.send({ type: 'welcome', playerId, level: App.selectedLevel });
+    conn.send({ type: 'welcome', playerId, level: App.selectedLevel, gameMode: App.gameMode });
     showToast(`${data.name || 'Novo Dev'} entrou na sala!`, 'success');
     handlers.onLobbyRefresh();
     broadcastLobbyState();
+  } else if (data.type === 'switchTeam') {
+    const g = App.guestConns.get(conn.peer);
+    if (g && App.phase === 'lobby' && App.gameMode === 'versus') {
+      togglePlayerTeam(g.playerId);
+      handlers.onLobbyRefresh();
+      broadcastLobbyState();
+    }
   } else if (data.type === 'input') {
     const g = App.guestConns.get(conn.peer);
     if (g) {
@@ -173,15 +204,23 @@ function handleGuestReceivedData(data) {
     }
     App.myPlayerId = data.playerId;
     App.selectedLevel = data.level || 0;
+    App.gameMode = data.gameMode || 'coop';
+    handlers.onGameModeUpdate();
     handlers.onLevelButtonsUpdate();
   } else if (data.type === 'lobby') {
     App.roster = data.roster || [];
     App.selectedLevel = data.level || 0;
+    if (data.gameMode) App.gameMode = data.gameMode;
+    handlers.onGameModeUpdate();
     handlers.onLevelButtonsUpdate();
     handlers.onRosterRender();
   } else if (data.type === 'start') {
     resetNetworkSequence();
     App.selectedLevel = data.level;
+    if (data.gameMode) {
+      App.gameMode = data.gameMode;
+      Game.gameMode = data.gameMode;
+    }
     handlers.onEnterGame();
     App.phase = 'countdown';
     AudioEngine.startBGM();

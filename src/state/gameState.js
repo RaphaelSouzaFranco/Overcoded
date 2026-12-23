@@ -1,5 +1,13 @@
 // Estado da Simulação (autoritativo no Host/Local, recebido via snapshot no Guest)
 export const Game = {
+  gameMode: 'coop', // 'coop' | 'versus'
+  overtime: false,  // Morte Súbita no modo Versus
+  winnerTeam: null, // 'blue' | 'red' | 'draw' | null
+  suddenDeathWinner: null,
+  teamStats: {
+    blue: { deliveries: 0, score: 0, combo: 1, maxCombo: 1 },
+    red: { deliveries: 0, score: 0, combo: 1, maxCombo: 1 }
+  },
   levelIdx: 0,
   timeLeft: 180,
   countdown: 0,

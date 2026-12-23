@@ -1,3 +1,4 @@
+import { TEAMS } from '../config/constants.js';
 import { makeIngredient, makeDeliveredFolder, getRecipeById } from '../core/items.js';
 import { getCtx, px } from './canvasContext.js';
 
@@ -7,6 +8,14 @@ export function drawItemSprite(item, cx, cy, scale = 1, globalTime = 0) {
   ctx.save();
   ctx.translate(Math.round(cx), Math.round(cy));
   ctx.scale(scale, scale);
+
+  // Marcação visual de posse de time (Modo Versus: halo/borda da cor da equipe)
+  const teamMeta = item && item.team ? TEAMS[item.team] : null;
+  if (teamMeta && item.kind !== 'pcJob') {
+    ctx.strokeStyle = teamMeta.color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-11, -10, 22, 20);
+  }
 
   if (item.kind === 'ing') {
     if (item.type === 'file') {
@@ -68,9 +77,9 @@ export function drawItemSprite(item, cx, cy, scale = 1, globalTime = 0) {
     px(-2, 0, 4, 4, '#ffffff');
   } else if (item.kind === 'pcJob') {
     if (item.ready && item.recipeId) {
-      // Já compilou! Mostra a Pasta Cheia brilhante sobre o PC
+      // Já compilou! Mostra a Pasta Cheia brilhante sobre o PC (preservando cor do time)
       ctx.restore();
-      drawItemSprite(makeDeliveredFolder(item.recipeId), cx, cy - 2, scale, globalTime);
+      drawItemSprite(makeDeliveredFolder(item.recipeId, item.team || null), cx, cy - 2, scale, globalTime);
       return;
     }
     // Mostra os ingredientes já inseridos no PC em mini-badges lado a lado

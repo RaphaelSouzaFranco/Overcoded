@@ -4,7 +4,7 @@ import { stepSimulation } from './game/simulation.js';
 import { resizeCanvas } from './rendering/canvasContext.js';
 import { renderGame } from './rendering/renderer.js';
 import { registerNetworkHandlers } from './network/peerManager.js';
-import { refreshLobbyRoster, updateLevelButtons, renderRosterGrid } from './ui/lobby.js';
+import { refreshLobbyRoster, updateLevelButtons, updateGameModeButtons, renderRosterGrid } from './ui/lobby.js';
 import { enterGameScreen, showResultsScreen, returnToLobby } from './ui/screens.js';
 import { bindUIEvents } from './ui/uiBindings.js';
 
@@ -38,6 +38,7 @@ function init() {
   registerNetworkHandlers({
     onLobbyRefresh: refreshLobbyRoster,
     onLevelButtonsUpdate: updateLevelButtons,
+    onGameModeUpdate: updateGameModeButtons,
     onRosterRender: renderRosterGrid,
     onEnterGame: enterGameScreen,
     onShowResults: showResultsScreen,

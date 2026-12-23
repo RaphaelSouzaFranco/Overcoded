@@ -1,4 +1,4 @@
-import { TILE, CANVAS_W, DEV_STYLES } from '../config/constants.js';
+import { TILE, CANVAS_W, DEV_STYLES, TEAMS } from '../config/constants.js';
 import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
 import { tileAt } from '../core/mapUtils.js';
@@ -196,15 +196,25 @@ export function drawBossComicBubble() {
 export function drawDev(p, globalTime) {
   const ctx = getCtx();
   const style = DEV_STYLES[p.style % DEV_STYLES.length];
+  const teamMeta = Game.gameMode === 'versus' && p.team ? TEAMS[p.team] : null;
+  const shirtColor = teamMeta ? teamMeta.color : style.shirt;
   const x = Math.round(p.renderX ?? p.x);
   const y = Math.round(p.renderY ?? p.y);
   const bob = Math.sin(p.anim) * 1.8;
 
-  // Sombra no chão
+  // Sombra no chão (+ anel de equipe no Modo Versus para identificação instantânea)
   ctx.fillStyle = 'rgba(0,0,0,0.38)';
   ctx.beginPath();
   ctx.ellipse(x, y + 9, 9, 4, 0, 0, Math.PI * 2);
   ctx.fill();
+
+  if (teamMeta) {
+    ctx.strokeStyle = teamMeta.color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 9, 10, 4.8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   // Aura de Café Turbo
   if (p.coffeeTimer > 0) {
@@ -220,9 +230,9 @@ export function drawDev(p, globalTime) {
   px(x - 4, y + 4 + (legOff > 0 ? -1 : 0), 3, 5, '#0f172a');
   px(x + 1, y + 4 + (legOff < 0 ? -1 : 0), 3, 5, '#0f172a');
 
-  // Tronco (Moletom / Camiseta Dev)
+  // Tronco (Moletom / Camiseta Dev — usa a cor do time no Modo Versus)
   px(x - 7, y - 5 + bob, 14, 10, '#0f172a');
-  px(x - 6, y - 4 + bob, 12, 8, style.shirt);
+  px(x - 6, y - 4 + bob, 12, 8, shirtColor);
   // Detalhe do crachá tech
   px(x - 2, y - 2 + bob, 4, 3, 'rgba(255,255,255,0.65)');
 
@@ -255,8 +265,8 @@ export function drawDev(p, globalTime) {
   const tw = ctx.measureText(label).width + 6;
   const isMe = p.id === App.myPlayerId || (App.mode === 'local' && (p.id === 'p1' || p.id === 'p2'));
   px(x - tw / 2, y + 11, tw, 9, isMe ? 'rgba(4, 19, 15, 0.88)' : 'rgba(15, 23, 42, 0.72)');
-  if (isMe) {
-    ctx.strokeStyle = style.shirt;
+  if (isMe || teamMeta) {
+    ctx.strokeStyle = shirtColor;
     ctx.lineWidth = 1;
     ctx.strokeRect(Math.round(x - tw / 2), Math.round(y + 11), Math.round(tw), 9);
   }

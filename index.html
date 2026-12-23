@@ -189,6 +189,15 @@
           <div id="joinStatusText" class="text-xs font-arcade text-amber-300 min-h-[18px]"></div>
         </div>
 
+        <!-- Seletor de Modo de Partida (Cooperativo vs Versus) -->
+        <div>
+          <label class="block text-xs font-arcade text-emerald-200 mb-1.5">MODO DE PARTIDA</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnModeCoop" class="btn-32 btn-emerald py-2 px-2 text-xs">Cooperativo</button>
+            <button id="btnModeVersus" class="btn-32 btn-slate py-2 px-2 text-xs">Versus (Azul x Verm.)</button>
+          </div>
+        </div>
+
         <!-- Seletor de Sprint / Dificuldade -->
         <div>
           <label class="block text-xs font-arcade text-emerald-200 mb-1.5">ESCOLHA A SPRINT</label>
@@ -257,8 +266,8 @@
         <!-- Cartões de pedidos inseridos dinamicamente -->
       </div>
 
-      <!-- Placar, Combo e Timer -->
-      <div class="flex items-center justify-between md:justify-end gap-2 bg-slate-950/90 border-2 border-emerald-500/70 rounded-xl px-3 py-1.5 shadow-lg shrink-0">
+      <!-- Placar, Combo e Timer (Cooperativo) -->
+      <div id="hudCoopStats" class="flex items-center justify-between md:justify-end gap-2 bg-slate-950/90 border-2 border-emerald-500/70 rounded-xl px-3 py-1.5 shadow-lg shrink-0">
         <div class="text-center px-2">
           <div class="text-[9px] font-arcade text-emerald-300">PONTOS</div>
           <div id="hudScore" class="font-pixel text-sm sm:text-base text-white">0</div>
@@ -272,6 +281,24 @@
         <div class="text-center px-2">
           <div class="text-[9px] font-arcade text-sky-300">TEMPO</div>
           <div id="hudTimer" class="font-pixel text-sm sm:text-base text-emerald-300">03:00</div>
+        </div>
+      </div>
+
+      <!-- Placar Versus (Time Azul vs Time Vermelho) -->
+      <div id="hudVersusStats" class="hidden flex items-center justify-between md:justify-end gap-2.5 bg-slate-950/90 border-2 border-emerald-500/70 rounded-xl px-3 py-1.5 shadow-lg shrink-0">
+        <div class="text-center px-2">
+          <div class="text-[9px] font-arcade text-sky-400">AZUL</div>
+          <div id="hudBlueDeliveries" class="font-pixel text-sm sm:text-base text-sky-300">0</div>
+        </div>
+        <div class="w-px h-8 bg-slate-700"></div>
+        <div class="text-center px-2">
+          <div id="hudVersusTimerLabel" class="text-[9px] font-arcade text-emerald-300">TEMPO</div>
+          <div id="hudVersusTimer" class="font-pixel text-sm sm:text-base text-white">03:00</div>
+        </div>
+        <div class="w-px h-8 bg-slate-700"></div>
+        <div class="text-center px-2">
+          <div class="text-[9px] font-arcade text-rose-400">VERMELHO</div>
+          <div id="hudRedDeliveries" class="font-pixel text-sm sm:text-base text-rose-300">0</div>
         </div>
       </div>
     </div>
@@ -347,58 +374,113 @@
     <div class="panel-32 max-w-2xl w-full p-5 sm:p-7 flex flex-col items-center gap-5 my-auto relative">
       <div class="text-center">
         <div class="font-arcade text-xs text-emerald-300 tracking-widest uppercase" id="resultsSprintLabel">SPRINT 1 CONCLUÍDA!</div>
-        <h2 class="font-pixel text-xl sm:text-2xl text-white mt-1">METAS DA SPRINT</h2>
+        <h2 id="resultsMainHeading" class="font-pixel text-xl sm:text-2xl text-white mt-1">METAS DA SPRINT</h2>
       </div>
 
-      <!-- 3 Troféus Smarthis "Melhores do Ano 2026" (Estilo Estrelas do Overcooked) -->
-      <div class="grid grid-cols-3 gap-3 sm:gap-6 w-full max-w-lg items-end justify-items-center py-2">
-        <div class="flex flex-col items-center gap-1.5">
-          <div id="trophySlot0" class="w-24 h-36 sm:w-32 sm:h-48 trophy-locked"></div>
-          <div class="font-arcade text-xs text-emerald-200 bg-slate-900/90 border border-emerald-500/40 px-2.5 py-1 rounded-lg">
-            META 1: <span id="goalScore0" class="text-white">300</span>
+      <!-- Seção Resultados: Modo Cooperativo -->
+      <div id="resultsCoopSection" class="w-full flex flex-col items-center gap-4">
+        <!-- 3 Troféus Smarthis "Melhores do Ano 2026" (Estilo Estrelas do Overcooked) -->
+        <div class="grid grid-cols-3 gap-3 sm:gap-6 w-full max-w-lg items-end justify-items-center py-2">
+          <div class="flex flex-col items-center gap-1.5">
+            <div id="trophySlot0" class="w-24 h-36 sm:w-32 sm:h-48 trophy-locked"></div>
+            <div class="font-arcade text-xs text-emerald-200 bg-slate-900/90 border border-emerald-500/40 px-2.5 py-1 rounded-lg">
+              META 1: <span id="goalScore0" class="text-white">300</span>
+            </div>
+          </div>
+          <div class="flex flex-col items-center gap-1.5 -mt-4">
+            <div id="trophySlot1" class="w-28 h-40 sm:w-36 sm:h-52 trophy-locked"></div>
+            <div class="font-arcade text-xs text-emerald-200 bg-slate-900/90 border border-emerald-500/40 px-2.5 py-1 rounded-lg">
+              META 2: <span id="goalScore1" class="text-white">600</span>
+            </div>
+          </div>
+          <div class="flex flex-col items-center gap-1.5">
+            <div id="trophySlot2" class="w-24 h-36 sm:w-32 sm:h-48 trophy-locked"></div>
+            <div class="font-arcade text-xs text-emerald-200 bg-slate-900/90 border border-emerald-500/40 px-2.5 py-1 rounded-lg">
+              META 3: <span id="goalScore2" class="text-white">950</span>
+            </div>
           </div>
         </div>
-        <div class="flex flex-col items-center gap-1.5 -mt-4">
-          <div id="trophySlot1" class="w-28 h-40 sm:w-36 sm:h-52 trophy-locked"></div>
-          <div class="font-arcade text-xs text-emerald-200 bg-slate-900/90 border border-emerald-500/40 px-2.5 py-1 rounded-lg">
-            META 2: <span id="goalScore1" class="text-white">600</span>
+
+        <!-- Veredito do Chefe -->
+        <div id="resultsBossQuote" class="bg-white text-slate-950 border-4 border-slate-950 rounded-2xl px-4 py-2.5 font-arcade text-xs sm:text-sm text-center shadow-lg max-w-lg">
+          "Bom serviço, time! Rumo aos Melhores do Ano 2026!"
+        </div>
+
+        <!-- Resumo de Pontuação (Overcooked Breakdown) -->
+        <div class="w-full max-w-md bg-slate-950/75 border border-emerald-500/30 rounded-xl p-4 flex flex-col gap-2 text-sm">
+          <div class="flex justify-between">
+            <span class="text-slate-300">📂 Automações Entregues:</span>
+            <span id="resDelivered" class="font-arcade text-emerald-300">0</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-300">⚡ Bônus de Agilidade &amp; Combo:</span>
+            <span id="resTips" class="font-arcade text-amber-300">+0</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-300">⏰ Pedidos Expirados:</span>
+            <span id="resMissed" class="font-arcade text-rose-300">0</span>
+          </div>
+          <div class="border-t border-emerald-500/30 pt-2 mt-1 flex justify-between items-center">
+            <span class="font-arcade text-white text-base">PONTUAÇÃO TOTAL:</span>
+            <span id="resTotalScore" class="font-pixel text-xl text-emerald-300">0</span>
           </div>
         </div>
-        <div class="flex flex-col items-center gap-1.5">
-          <div id="trophySlot2" class="w-24 h-36 sm:w-32 sm:h-48 trophy-locked"></div>
-          <div class="font-arcade text-xs text-emerald-200 bg-slate-900/90 border border-emerald-500/40 px-2.5 py-1 rounded-lg">
-            META 3: <span id="goalScore2" class="text-white">950</span>
+
+        <!-- Top Devs da Sprint -->
+        <div id="resMvpList" class="w-full max-w-md flex flex-wrap justify-center gap-2"></div>
+      </div>
+
+      <!-- Seção Resultados: Modo Versus (Time Azul vs Time Vermelho) -->
+      <div id="resultsVersusSection" class="hidden w-full flex flex-col items-center gap-4">
+        <div id="versusWinnerBanner" class="w-full max-w-lg rounded-2xl border-4 border-slate-950 px-5 py-4 text-center shadow-xl bg-sky-500/20">
+          <div id="versusOvertimeBadge" class="hidden font-arcade text-[10px] tracking-widest uppercase text-amber-300 mb-1">
+            DECIDIDO NA MORTE SÚBITA!
+          </div>
+          <div id="versusWinnerTitle" class="font-pixel text-lg sm:text-2xl text-white">TIME AZUL VENCEU!</div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg">
+          <div id="versusCardBlue" class="bg-slate-950/85 border-2 border-sky-400 rounded-xl p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between border-b border-sky-500/30 pb-2">
+              <span class="font-arcade text-sm text-sky-300">TIME AZUL</span>
+              <span id="resBlueDeliveries" class="font-pixel text-xl text-white">0</span>
+            </div>
+            <div class="text-xs text-slate-300 flex justify-between">
+              <span>Entregas:</span>
+              <span id="resBlueDeliveriesText" class="font-arcade text-sky-300">0</span>
+            </div>
+            <div class="text-xs text-slate-300 flex justify-between">
+              <span>Pontuação:</span>
+              <span id="resBlueScore" class="font-arcade text-white">0 pts</span>
+            </div>
+            <div class="text-xs text-slate-300 flex justify-between">
+              <span>Melhor Combo:</span>
+              <span id="resBlueCombo" class="font-arcade text-amber-300">x1</span>
+            </div>
+            <div id="resBlueRoster" class="flex flex-col gap-1 pt-2 border-t border-slate-800 text-[11px]"></div>
+          </div>
+
+          <div id="versusCardRed" class="bg-slate-950/85 border-2 border-rose-400 rounded-xl p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between border-b border-rose-500/30 pb-2">
+              <span class="font-arcade text-sm text-rose-300">TIME VERMELHO</span>
+              <span id="resRedDeliveries" class="font-pixel text-xl text-white">0</span>
+            </div>
+            <div class="text-xs text-slate-300 flex justify-between">
+              <span>Entregas:</span>
+              <span id="resRedDeliveriesText" class="font-arcade text-rose-300">0</span>
+            </div>
+            <div class="text-xs text-slate-300 flex justify-between">
+              <span>Pontuação:</span>
+              <span id="resRedScore" class="font-arcade text-white">0 pts</span>
+            </div>
+            <div class="text-xs text-slate-300 flex justify-between">
+              <span>Melhor Combo:</span>
+              <span id="resRedCombo" class="font-arcade text-amber-300">x1</span>
+            </div>
+            <div id="resRedRoster" class="flex flex-col gap-1 pt-2 border-t border-slate-800 text-[11px]"></div>
           </div>
         </div>
       </div>
-
-      <!-- Veredito do Chefe -->
-      <div id="resultsBossQuote" class="bg-white text-slate-950 border-4 border-slate-950 rounded-2xl px-4 py-2.5 font-arcade text-xs sm:text-sm text-center shadow-lg max-w-lg">
-        "Bom serviço, time! Rumo aos Melhores do Ano 2026!"
-      </div>
-
-      <!-- Resumo de Pontuação (Overcooked Breakdown) -->
-      <div class="w-full max-w-md bg-slate-950/75 border border-emerald-500/30 rounded-xl p-4 flex flex-col gap-2 text-sm">
-        <div class="flex justify-between">
-          <span class="text-slate-300">📂 Automações Entregues:</span>
-          <span id="resDelivered" class="font-arcade text-emerald-300">0</span>
-        </div>
-        <div class="flex justify-between">
-          <span class="text-slate-300">⚡ Bônus de Agilidade &amp; Combo:</span>
-          <span id="resTips" class="font-arcade text-amber-300">+0</span>
-        </div>
-        <div class="flex justify-between">
-          <span class="text-slate-300">⏰ Pedidos Expirados:</span>
-          <span id="resMissed" class="font-arcade text-rose-300">0</span>
-        </div>
-        <div class="border-t border-emerald-500/30 pt-2 mt-1 flex justify-between items-center">
-          <span class="font-arcade text-white text-base">PONTUAÇÃO TOTAL:</span>
-          <span id="resTotalScore" class="font-pixel text-xl text-emerald-300">0</span>
-        </div>
-      </div>
-
-      <!-- Top Devs da Sprint -->
-      <div id="resMvpList" class="w-full max-w-md flex flex-wrap justify-center gap-2"></div>
 
       <!-- Botões Finais -->
       <div class="flex flex-wrap justify-center gap-3 w-full">
@@ -462,6 +544,13 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Modo Versus -->
+      <div class="bg-slate-950/75 border border-sky-400/40 rounded-xl p-3 text-xs text-slate-200 flex flex-col gap-1">
+        <div class="font-arcade text-sky-300 mb-0.5">MODO VERSUS (TIME AZUL VS TIME VERMELHO)</div>
+        <div>Os pedidos dos clientes são compartilhados e <strong>vence o time com mais entregas</strong> (em caso de empate no fim do tempo, entra em <strong>Morte Súbita</strong>: a próxima entrega vence!).</div>
+        <div>As estações de suprimentos são livres, mas assim que um jogador pega um item, ele passa a pertencer ao seu time até a entrega final. Cada equipe pode ocupar no máximo <strong>3 PCs simultâneos</strong>.</div>
       </div>
 
       <!-- Controles -->

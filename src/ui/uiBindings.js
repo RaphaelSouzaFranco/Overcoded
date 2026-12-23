@@ -9,14 +9,16 @@ import {
   closePeer,
   createOnlineRoom,
   joinOnlineRoom,
-  broadcastLobbyState
+  broadcastLobbyState,
+  sendGuestSwitchTeam
 } from '../network/peerManager.js';
 import { startSprintMatch, finishSprint, togglePause } from '../game/matchManager.js';
-import { cycleBotSlot } from '../game/roster.js';
+import { cycleBotSlot, togglePlayerTeam } from '../game/roster.js';
 import { showToast, copyTextSafe } from './notifications.js';
 import {
   refreshLobbyRoster,
   updateLevelButtons,
+  updateGameModeButtons,
   updateBotLevelButtons,
   populateRecipesModal
 } from './lobby.js';
@@ -124,8 +126,21 @@ export function bindUIEvents() {
   });
   document.getElementById('btnJoinRoom').addEventListener('click', joinOnlineRoom);
 
-  // Trocar o bot de cada slot pelas setinhas ◀ / ▶ na caixinha do Squad
+  // Trocar o bot de cada slot (◀ / ▶) ou trocar de Time (Azul ⇄ Vermelho) na caixinha do Squad
   document.getElementById('rosterGrid').addEventListener('click', e => {
+    const teamBtn = e.target.closest ? e.target.closest('.team-toggle-btn') : null;
+    if (teamBtn && App.gameMode === 'versus') {
+      const playerId = teamBtn.dataset.teamPlayer;
+      if (App.mode === 'guest') {
+        if (playerId === App.myPlayerId) sendGuestSwitchTeam();
+      } else {
+        togglePlayerTeam(playerId);
+        refreshLobbyRoster();
+        broadcastLobbyState();
+      }
+      return;
+    }
+
     const btn = e.target.closest ? e.target.closest('.bot-cycle-btn') : null;
     if (!btn || App.mode === 'guest') return;
     const slot = Number(btn.dataset.botSlot);
@@ -135,6 +150,17 @@ export function bindUIEvents() {
     refreshLobbyRoster();
     broadcastLobbyState();
   });
+
+  // Modo de Partida (Cooperativo vs Versus)
+  const setGameMode = mode => {
+    if (App.mode === 'guest') return;
+    App.gameMode = mode;
+    updateGameModeButtons();
+    refreshLobbyRoster();
+    broadcastLobbyState();
+  };
+  document.getElementById('btnModeCoop').addEventListener('click', () => setGameMode('coop'));
+  document.getElementById('btnModeVersus').addEventListener('click', () => setGameMode('versus'));
 
   // Seleção de Nível dos Bots (Estagiário / Pleno / Sênior)
   document.querySelectorAll('.bot-level-btn').forEach(btn => {
@@ -259,6 +285,7 @@ export function bindUIEvents() {
 
   window.addEventListener('resize', resizeCanvas);
   updateStyleLabel();
+  updateGameModeButtons();
   updateLevelButtons();
   updateBotLevelButtons();
   refreshLobbyRoster();

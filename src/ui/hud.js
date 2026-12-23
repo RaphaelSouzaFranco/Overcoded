@@ -40,15 +40,42 @@ export function updatePauseOverlay() {
 }
 
 export function updateHudDOM() {
-  document.getElementById('hudScore').textContent = Game.score;
-  document.getElementById('hudCombo').textContent = 'x' + Game.combo;
+  const isVersus = Game.gameMode === 'versus';
+  const coopBox = document.getElementById('hudCoopStats');
+  const versusBox = document.getElementById('hudVersusStats');
+  if (coopBox) coopBox.classList.toggle('hidden', isVersus);
+  if (versusBox) versusBox.classList.toggle('hidden', !isVersus);
 
   const secs = Math.max(0, Math.ceil(Game.timeLeft));
   const m = String(Math.floor(secs / 60)).padStart(2, '0');
   const s = String(secs % 60).padStart(2, '0');
-  const timerEl = document.getElementById('hudTimer');
-  timerEl.textContent = `${m}:${s}`;
-  timerEl.className = `font-pixel text-sm sm:text-base ${secs <= 20 ? 'text-rose-400 animate-pulse' : 'text-emerald-300'}`;
+  const timeText = `${m}:${s}`;
+
+  if (isVersus) {
+    const blueDel = document.getElementById('hudBlueDeliveries');
+    const redDel = document.getElementById('hudRedDeliveries');
+    const vTimer = document.getElementById('hudVersusTimer');
+    const vLabel = document.getElementById('hudVersusTimerLabel');
+    if (blueDel) blueDel.textContent = Game.teamStats.blue.deliveries;
+    if (redDel) redDel.textContent = Game.teamStats.red.deliveries;
+    if (vLabel) {
+      vLabel.textContent = Game.overtime ? 'MORTE SÚBITA' : 'TEMPO';
+      vLabel.className = `text-[9px] font-arcade ${Game.overtime ? 'text-amber-300 animate-pulse' : 'text-emerald-300'}`;
+    }
+    if (vTimer) {
+      vTimer.textContent = Game.overtime ? 'PRORR.' : timeText;
+      vTimer.className = `font-pixel text-sm sm:text-base ${
+        Game.overtime ? 'text-amber-300 animate-pulse' : secs <= 20 ? 'text-rose-400 animate-pulse' : 'text-white'
+      }`;
+    }
+  } else {
+    document.getElementById('hudScore').textContent = Game.score;
+    document.getElementById('hudCombo').textContent = 'x' + Game.combo;
+
+    const timerEl = document.getElementById('hudTimer');
+    timerEl.textContent = timeText;
+    timerEl.className = `font-pixel text-sm sm:text-base ${secs <= 20 ? 'text-rose-400 animate-pulse' : 'text-emerald-300'}`;
+  }
 
   // Reconciliação inteligente dos Cards de Pedidos (ZERO FLICKER!)
   const bar = document.getElementById('ordersBar');

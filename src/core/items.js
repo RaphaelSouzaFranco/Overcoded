@@ -1,17 +1,21 @@
 import { RECIPES } from '../config/recipes.js';
 
-export function makeIngredient(type) {
-  return { kind: 'ing', type };
+export function makeIngredient(type, team = null) {
+  return { kind: 'ing', type, team };
 }
 
-export function makeDeliveredFolder(recipeId) {
-  return { kind: 'deliveredFolder', recipeId };
+export function makeDeliveredFolder(recipeId, team = null) {
+  return { kind: 'deliveredFolder', recipeId, team };
 }
 
-export function makePCJob(firstType) {
-  const job = { kind: 'pcJob', items: [firstType], recipeId: null, progress: 0, ready: false };
+export function makePCJob(firstType, team = null) {
+  const job = { kind: 'pcJob', items: [firstType], recipeId: null, progress: 0, ready: false, team };
   refreshPCJobRecipe(job);
   return job;
+}
+
+export function isItemOwnedByOtherTeam(item, playerTeam) {
+  return Boolean(item && item.team && playerTeam && item.team !== playerTeam);
 }
 
 export function getRecipeById(id) {

@@ -1,4 +1,4 @@
-import { GRID_W, GRID_H, TILE, DEV_STYLES } from '../config/constants.js';
+import { GRID_W, GRID_H, TILE, DEV_STYLES, TEAMS } from '../config/constants.js';
 import { CRATE_META } from '../config/map.js';
 import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
@@ -85,6 +85,12 @@ export function drawOfficeMap(globalTime) {
         // Tecladinho da estação
         px(x + 8, y + 19, 16, 4, '#0f172a');
         px(x + 9, y + 20, 14, 2, bsod ? '#93c5fd' : '#cbd5e1');
+        // Faixa da cor do time quando o PC está ocupado no Modo Versus
+        if (it && it.team && TEAMS[it.team] && !bsod) {
+          ctx.strokeStyle = TEAMS[it.team].color;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+        }
       } else if (t === 'C') {
         // Máquina de Café (Turbo!)
         px(x, y, TILE, TILE, '#1e293b');
@@ -172,7 +178,8 @@ export function drawLocalTargets() {
     if (!isLocal) return;
     const { gx, gy } = getFacingTile(p);
     if (tileAt(gx, gy) !== 'W' && tileAt(gx, gy) !== '.' && tileAt(gx, gy) !== 'B') {
-      ctx.strokeStyle = DEV_STYLES[p.style % DEV_STYLES.length].shirt;
+      const teamMeta = Game.gameMode === 'versus' && p.team ? TEAMS[p.team] : null;
+      ctx.strokeStyle = teamMeta ? teamMeta.color : DEV_STYLES[p.style % DEV_STYLES.length].shirt;
       ctx.lineWidth = 2;
       ctx.strokeRect(gx * TILE + 1, gy * TILE + 1, TILE - 2, TILE - 2);
     }

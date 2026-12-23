@@ -1,12 +1,16 @@
-import { TILE, BOT_DIFFICULTIES } from '../config/constants.js';
+import { TILE, BOT_DIFFICULTIES, MAX_PCS_PER_TEAM } from '../config/constants.js';
 import { INGREDIENTS } from '../config/recipes.js';
 import { App } from '../state/appState.js';
 import { Game } from '../state/gameState.js';
-import { getRecipeById, canAddIngredientToPC } from '../core/items.js';
-import { tileAt, tileKey, getFacingTile } from '../core/mapUtils.js';
+import { getRecipeById, canAddIngredientToPC, isItemOwnedByOtherTeam } from '../core/items.js';
+import { tileAt, tileKey, getFacingTile, countTeamPCs } from '../core/mapUtils.js';
 import { findReachableTarget } from './pathfinding.js';
 
-// Conta quantos pedidos ativos existem por receita e quantos já estão cobertos (prontos, compilando, na mão ou iniciados)
+function isSameTeam(a, b) {
+  return (a.team || null) === (b.team || null);
+}
+
+// Conta quantos pedidos ativos existem por receita e quantos já estão cobertos PELO PRÓPRIO TIME
 function buildRecipeDemandSnapshot(self, visibleOrders) {
   const demand = {};
   visibleOrders.forEach(o => {
@@ -19,8 +23,9 @@ function buildRecipeDemandSnapshot(self, visibleOrders) {
     covered[rId] = (covered[rId] || 0) + 1;
   };
 
-  // Pastas prontas nas mãos de qualquer dev (humano ou bot) + bots iniciando receita
+  // Pastas prontas nas mãos de aliados + bots aliados iniciando receita
   Game.players.forEach(pl => {
+    if (!isSameTeam(pl, self)) return;
     if (pl.holding && pl.holding.kind === 'deliveredFolder') {
       addCovered(pl.holding.recipeId);
     }
@@ -29,10 +34,10 @@ function buildRecipeDemandSnapshot(self, visibleOrders) {
     }
   });
 
-  // Pastas prontas e PCs compilando/incompletos no mapa
+  // Pastas prontas e PCs compilando/incompletos do próprio time no mapa
   const partialPCs = [];
   Object.entries(Game.tileItems).forEach(([key, item]) => {
-    if (!item) return;
+    if (!item || isItemOwnedByOtherTeam(item, self.team)) return;
     if (item.kind === 'deliveredFolder') {
       addCovered(item.recipeId);
     } else if (item.kind === 'pcJob') {
@@ -68,9 +73,11 @@ function buildRecipeDemandSnapshot(self, visibleOrders) {
   return { demand, covered, urgentOrders, partialAssignments };
 }
 
-// Verifica se outro bot já reservou uma tarefa idêntica (evita efeito manada!)
+// Verifica se outro bot ALIADO já reservou uma tarefa idêntica (evita efeito manada!)
 function isReservedByOther(self, predicate) {
-  return Game.players.some(other => other !== self && other.isBot && other.botIntent && predicate(other.botIntent, other));
+  return Game.players.some(
+    other => other !== self && other.isBot && isSameTeam(other, self) && other.botIntent && predicate(other.botIntent, other)
+  );
 }
 
 // Conta quantos colegas já estão trazendo/buscando um ingrediente específico para um PC
@@ -84,12 +91,13 @@ function isIngredientInFlightForPC(self, pcKey, ingType) {
   );
 }
 
-// Tenta reaproveitar o ingrediente solto de uma bancada (T) antes de ir até a caixa de suprimentos
+// Tenta reaproveitar o ingrediente solto DO PRÓPRIO TIME em uma bancada (T) antes de ir à caixa de suprimentos
 function findIngredientSource(self, ingType) {
   const fromBench = findReachableTarget(self, 'T', (gx, gy) => {
     const key = tileKey(gx, gy);
     const it = Game.tileItems[key];
     if (!it || it.kind !== 'ing' || it.type !== ingType) return false;
+    if (isItemOwnedByOtherTeam(it, self.team)) return false;
     return !isReservedByOther(self, intent => intent.sourceKey === key);
   });
   if (fromBench) {
@@ -168,12 +176,13 @@ export function computeBotInput(p, dt) {
     else if (p.holding && p.holding.kind === 'ing') {
       const ingType = p.holding.type;
 
-      // 2a) PC incompleto cujo plano precisa desse ingrediente (e não está em Tela Azul!)
+      // 2a) PC incompleto do próprio time cujo plano precisa desse ingrediente (e não está em Tela Azul!)
       nextTarget = findReachableTarget(p, 'P', (gx, gy) => {
         const key = tileKey(gx, gy);
         if (Game.bsodPCs[key]) return false;
         const job = Game.tileItems[key];
         if (!job || job.kind !== 'pcJob' || job.ready) return false;
+        if (isItemOwnedByOtherTeam(job, p.team)) return false;
         if (!canAddIngredientToPC(job, ingType)) return false;
         if (isIngredientInFlightForPC(p, key, ingType)) return false;
 
@@ -193,11 +202,15 @@ export function computeBotInput(p, dt) {
         nextIntent = { kind: 'deliverToPC', pcKey: tileKey(nextTarget.gx, nextTarget.gy), ingType };
       }
 
-      // 2b) Se nenhum PC em andamento precisa, coloca em um PC vazio APENAS para pedidos ainda descobertos
+      // 2b) Se nenhum PC em andamento precisa, coloca em um PC vazio APENAS para pedidos descobertos e respeitando limite de 3 PCs no Versus
       if (!nextTarget) {
-        const uncoveredOrder = urgentOrders.find(
-          o => (covered[o.recipeId] || 0) < (demand[o.recipeId] || 0) && getRecipeById(o.recipeId).reqs.includes(ingType)
-        );
+        const canClaimNewPC =
+          Game.gameMode !== 'versus' || !p.team || countTeamPCs(Game.tileItems, p.team) < MAX_PCS_PER_TEAM;
+        const uncoveredOrder =
+          canClaimNewPC &&
+          urgentOrders.find(
+            o => (covered[o.recipeId] || 0) < (demand[o.recipeId] || 0) && getRecipeById(o.recipeId).reqs.includes(ingType)
+          );
         if (uncoveredOrder) {
           nextTarget = findReachableTarget(p, 'P', (gx, gy) => {
             const key = tileKey(gx, gy);
@@ -221,7 +234,13 @@ export function computeBotInput(p, dt) {
         if (usefulForAny) {
           const sameOnBenches = Object.entries(Game.tileItems).filter(([k, it]) => {
             const [gx, gy] = k.split(',').map(Number);
-            return tileAt(gx, gy) === 'T' && it && it.kind === 'ing' && it.type === ingType;
+            return (
+              tileAt(gx, gy) === 'T' &&
+              it &&
+              it.kind === 'ing' &&
+              it.type === ingType &&
+              !isItemOwnedByOtherTeam(it, p.team)
+            );
           }).length;
 
           if (sameOnBenches < 2) {
@@ -248,19 +267,21 @@ export function computeBotInput(p, dt) {
     }
     // 3) Mãos vazias -> Coordenar retirada de prontos, completar PCs ou iniciar pedidos descobertos
     else {
-      // 3a) PRIORIDADE MÁXIMA: Pasta Cheia pronta em PC (sem BSOD) ou Mesa que ainda não foi reservada por outro bot
+      // 3a) PRIORIDADE MÁXIMA: Pasta Cheia pronta DO PRÓPRIO TIME em PC (sem BSOD) ou Mesa
       nextTarget =
         findReachableTarget(p, 'P', (gx, gy) => {
           const key = tileKey(gx, gy);
           if (Game.bsodPCs[key]) return false;
           const job = Game.tileItems[key];
           if (!job || job.kind !== 'pcJob' || !job.ready || !activeRecipeIds.has(job.recipeId)) return false;
+          if (isItemOwnedByOtherTeam(job, p.team)) return false;
           return !isReservedByOther(p, intent => intent.kind === 'pickupReady' && intent.tileKey === key);
         }) ||
         findReachableTarget(p, 'T', (gx, gy) => {
           const key = tileKey(gx, gy);
           const it = Game.tileItems[key];
           if (!it || it.kind !== 'deliveredFolder' || !activeRecipeIds.has(it.recipeId)) return false;
+          if (isItemOwnedByOtherTeam(it, p.team)) return false;
           return !isReservedByOther(p, intent => intent.kind === 'pickupReady' && intent.tileKey === key);
         });
 
@@ -268,11 +289,13 @@ export function computeBotInput(p, dt) {
         nextIntent = { kind: 'pickupReady', tileKey: tileKey(nextTarget.gx, nextTarget.gy) };
       }
 
-      // 3a-bis) PC com Tela Azul (BSOD) -> bots Pleno e Sênior ajudam a dar reboot!
+      // 3a-bis) PC com Tela Azul (BSOD) vazio ou do próprio time -> bots Pleno e Sênior ajudam a dar reboot!
       if (!nextTarget && profile.fixesBsod && Object.keys(Game.bsodPCs).length > 0) {
         nextTarget = findReachableTarget(p, 'P', (gx, gy) => {
           const key = tileKey(gx, gy);
           if (!Game.bsodPCs[key]) return false;
+          const onTile = Game.tileItems[key];
+          if (onTile && isItemOwnedByOtherTeam(onTile, p.team)) return false;
           return !isReservedByOther(p, intent => intent.kind === 'fixBsod' && intent.pcKey === key);
         });
         if (nextTarget) {
@@ -301,7 +324,7 @@ export function computeBotInput(p, dt) {
         }
       }
 
-      // 3c) Se há PC livre (sem BSOD) e pedido ainda NÃO coberto, iniciar esse pedido (evitando duplicar o mesmo pedido!)
+      // 3c) Se há PC livre (sem BSOD e respeitando limite de 3 PCs no Versus) e pedido ainda NÃO coberto
       if (!nextTarget) {
         const unavailablePCs = new Set([
           ...Object.keys(Game.tileItems).filter(k => {
@@ -311,16 +334,25 @@ export function computeBotInput(p, dt) {
           ...Object.keys(Game.bsodPCs)
         ]).size;
         const startingCount = Game.players.filter(
-          other => other !== p && other.isBot && other.botIntent && other.botIntent.kind === 'startOrder'
+          other =>
+            other !== p &&
+            other.isBot &&
+            isSameTeam(other, p) &&
+            other.botIntent &&
+            other.botIntent.kind === 'startOrder'
         ).length;
+        const teamPCCount =
+          Game.gameMode === 'versus' && p.team ? countTeamPCs(Game.tileItems, p.team) : 0;
+        const withinTeamLimit =
+          Game.gameMode !== 'versus' || !p.team || teamPCCount + startingCount < MAX_PCS_PER_TEAM;
 
-        if (unavailablePCs + startingCount < 6) {
+        if (unavailablePCs + startingCount < 6 && withinTeamLimit) {
           const uncoveredOrder = urgentOrders.find(
             o => (covered[o.recipeId] || 0) < (demand[o.recipeId] || 0)
           );
           if (uncoveredOrder) {
             const rec = getRecipeById(uncoveredOrder.recipeId);
-            // Prefere começar por um ingrediente já disponível em bancada (reuso!), senão o primeiro da receita
+            // Prefere começar por um ingrediente já disponível em bancada do próprio time (reuso!)
             const reusableIng = rec.reqs.find(req =>
               Object.entries(Game.tileItems).some(([k, it]) => {
                 const [gx, gy] = k.split(',').map(Number);
@@ -329,6 +361,7 @@ export function computeBotInput(p, dt) {
                   it &&
                   it.kind === 'ing' &&
                   it.type === req &&
+                  !isItemOwnedByOtherTeam(it, p.team) &&
                   !isReservedByOther(p, intent => intent.sourceKey === k)
                 );
               })
@@ -348,13 +381,13 @@ export function computeBotInput(p, dt) {
         }
       }
 
-      // 3d) Limpeza inteligente: se algum PC ficou travado com pedido já expirado/obsoleto, libera o PC!
+      // 3d) Limpeza inteligente: se algum PC DO PRÓPRIO TIME ficou travado com pedido expirado/obsoleto, libera!
       if (!nextTarget && profile.cleansDeadPC) {
         nextTarget = findReachableTarget(p, 'P', (gx, gy) => {
           const key = tileKey(gx, gy);
           if (Game.bsodPCs[key]) return false;
           const item = Game.tileItems[key];
-          if (!item) return false;
+          if (!item || isItemOwnedByOtherTeam(item, p.team)) return false;
           if (isReservedByOther(p, intent => intent.kind === 'cleanPC' && intent.tileKey === key)) return false;
           if (item.kind === 'deliveredFolder') return !activeRecipeIds.has(item.recipeId);
           if (item.kind === 'pcJob') {

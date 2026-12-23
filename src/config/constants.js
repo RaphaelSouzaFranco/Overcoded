@@ -4,6 +4,26 @@ export const TILE = 32; // Resolução lógica 32x32 por tile (576 x 352 px nati
 export const CANVAS_W = GRID_W * TILE;
 export const CANVAS_H = GRID_H * TILE;
 export const MAX_PLAYERS = 10;
+export const MAX_PCS_PER_TEAM = 3;
+
+export const TEAMS = {
+  blue: {
+    id: 'blue',
+    name: 'Time Azul',
+    short: 'AZUL',
+    color: '#38bdf8',
+    dark: '#0369a1',
+    bg: 'rgba(56, 189, 248, 0.22)'
+  },
+  red: {
+    id: 'red',
+    name: 'Time Vermelho',
+    short: 'VERMELHO',
+    color: '#f43f5e',
+    dark: '#9f1239',
+    bg: 'rgba(244, 63, 94, 0.22)'
+  }
+};
 
 // 10 Paletas exclusivas para os 10 jogadores no escritório
 export const DEV_STYLES = [

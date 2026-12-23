@@ -1,6 +1,7 @@
 // Estado Global da Aplicação, Lobby e Multiplayer P2P
 export const App = {
   mode: 'local', // 'local' | 'host' | 'guest'
+  gameMode: 'coop', // 'coop' | 'versus'
   selectedLevel: 0,
   p1Name: 'Dev 1',
   p1Style: 0,
@@ -9,6 +10,7 @@ export const App = {
   hostBotCount: 0,
   botLevel: 'mid', // 'intern' | 'mid' | 'senior'
   botRosterIndices: [], // ordem embaralhada/escolhida dos índices de BOT_NAMES
+  teamOverrides: {}, // playerId -> 'blue' | 'red' (no modo Versus)
   // Multiplayer PeerJS
   peer: null,
   roomCode: '',
