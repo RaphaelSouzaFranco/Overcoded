@@ -14,28 +14,30 @@ export function renderRosterGrid() {
     if (p) {
       const st = DEV_STYLES[p.style % DEV_STYLES.length];
       const showArrows = canEditBots && p.isBot && Number.isInteger(p.botSlot);
-      const nameRow = showArrows
+      const avatarBox = `
+        <div class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center font-arcade text-xs text-slate-950 font-bold shadow" style="background:${st.shirt}">
+          ${p.isBot ? '🤖' : '👨‍💻'}
+        </div>`;
+      const headerRow = showArrows
         ? `
-          <div class="flex items-center justify-between gap-1 w-full">
+          <div class="flex items-center justify-center gap-1.5 w-full">
             <button type="button" data-bot-slot="${p.botSlot}" data-bot-dir="-1" title="Bot anterior"
-              class="bot-cycle-btn w-4 h-5 shrink-0 rounded bg-slate-800 hover:bg-emerald-400 hover:text-slate-950 text-emerald-300 border border-emerald-500/40 text-[9px] flex items-center justify-center cursor-pointer transition-colors">◀</button>
-            <div class="font-arcade text-[10px] text-white truncate flex-1 min-w-0 text-center" title="${p.name}">${p.name}</div>
+              class="bot-cycle-btn w-5 h-6 shrink-0 rounded bg-slate-800 hover:bg-emerald-400 hover:text-slate-950 text-emerald-300 border border-emerald-500/40 text-[10px] flex items-center justify-center cursor-pointer transition-colors">◀</button>
+            ${avatarBox}
             <button type="button" data-bot-slot="${p.botSlot}" data-bot-dir="1" title="Próximo bot"
-              class="bot-cycle-btn w-4 h-5 shrink-0 rounded bg-slate-800 hover:bg-emerald-400 hover:text-slate-950 text-emerald-300 border border-emerald-500/40 text-[9px] flex items-center justify-center cursor-pointer transition-colors">▶</button>
+              class="bot-cycle-btn w-5 h-6 shrink-0 rounded bg-slate-800 hover:bg-emerald-400 hover:text-slate-950 text-emerald-300 border border-emerald-500/40 text-[10px] flex items-center justify-center cursor-pointer transition-colors">▶</button>
           </div>`
-        : `<div class="font-arcade text-[10px] text-white truncate max-w-full" title="${p.name}">${p.name}</div>`;
+        : avatarBox;
 
       html += `
-        <div class="bg-slate-900/95 border-2 rounded-xl p-2 flex flex-col items-center gap-1" style="border-color:${st.shirt}">
-          <div class="w-8 h-8 rounded-lg flex items-center justify-center font-arcade text-xs text-slate-950 font-bold shadow" style="background:${st.shirt}">
-            ${p.isBot ? '🤖' : '👨‍💻'}
-          </div>
-          ${nameRow}
+        <div class="bg-slate-900/95 border-2 rounded-xl p-2 flex flex-col items-center justify-between gap-1.5 min-h-[96px]" style="border-color:${st.shirt}">
+          ${headerRow}
+          <div class="font-arcade text-[10px] leading-tight text-white text-center w-full break-words">${p.name}</div>
           <span class="text-[8px] font-arcade px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">${p.tag || (p.isBot ? 'BOT' : 'DEV')}</span>
         </div>`;
     } else {
       html += `
-        <div class="bg-slate-950/40 border-2 border-dashed border-slate-700/70 rounded-xl p-2 flex flex-col items-center justify-center min-h-[82px] text-slate-600">
+        <div class="bg-slate-950/40 border-2 border-dashed border-slate-700/70 rounded-xl p-2 flex flex-col items-center justify-center min-h-[96px] text-slate-600">
           <span class="text-xs font-arcade">SLOT ${i + 1}</span>
           <span class="text-[9px]">Livre</span>
         </div>`;
