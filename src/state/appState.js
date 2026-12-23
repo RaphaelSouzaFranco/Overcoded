@@ -8,6 +8,7 @@ export const App = {
   botCount: 2,
   hostBotCount: 0,
   botLevel: 'mid', // 'intern' | 'mid' | 'senior'
+  botRosterIndices: [], // ordem embaralhada/escolhida dos índices de BOT_NAMES
   // Multiplayer PeerJS
   peer: null,
   roomCode: '',

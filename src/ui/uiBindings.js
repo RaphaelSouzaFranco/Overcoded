@@ -12,6 +12,7 @@ import {
   broadcastLobbyState
 } from '../network/peerManager.js';
 import { startSprintMatch, finishSprint } from '../game/matchManager.js';
+import { cycleBotSlot } from '../game/roster.js';
 import { showToast, copyTextSafe } from './notifications.js';
 import {
   refreshLobbyRoster,
@@ -122,6 +123,18 @@ export function bindUIEvents() {
     refreshLobbyRoster();
   });
   document.getElementById('btnJoinRoom').addEventListener('click', joinOnlineRoom);
+
+  // Trocar o bot de cada slot pelas setinhas ◀ / ▶ na caixinha do Squad
+  document.getElementById('rosterGrid').addEventListener('click', e => {
+    const btn = e.target.closest ? e.target.closest('.bot-cycle-btn') : null;
+    if (!btn || App.mode === 'guest') return;
+    const slot = Number(btn.dataset.botSlot);
+    const dir = Number(btn.dataset.botDir);
+    if (!Number.isInteger(slot) || (dir !== -1 && dir !== 1)) return;
+    cycleBotSlot(slot, dir);
+    refreshLobbyRoster();
+    broadcastLobbyState();
+  });
 
   // Seleção de Nível dos Bots (Estagiário / Pleno / Sênior)
   document.querySelectorAll('.bot-level-btn').forEach(btn => {
